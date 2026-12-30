@@ -20,6 +20,8 @@
 #define BOARDSCENE_H
 
 #include <QGraphicsScene>
+#include <QColor>
+#include <QList>
 #include <QMultiMap>
 #include <QPointer>
 #include <QSettings>
@@ -60,6 +62,16 @@ class BoardScene : public QGraphicsScene
 	Q_OBJECT
 
 	public:
+		/*! Describes a tutor candidate move arrow drawn on the board. */
+		struct HintArrow
+		{
+			Chess::Square source;
+			Chess::Square target;
+			int rank = 1;
+			QColor color;
+			bool highlighted = false;
+		};
+
 		/*! Creates a new BoardScene object. */
 		explicit BoardScene(QObject* parent = nullptr);
 		/*! Destroys the scene and all its items. */
@@ -100,6 +112,17 @@ class BoardScene : public QGraphicsScene
 		 * over the board.
 		 */
 		void onGameFinished(ChessGame* game, Chess::Result result);
+		/*! Draws colored candidate arrows (with rank badges) on the board. */
+		void setHintArrows(const QList<HintArrow>& arrows);
+		/*! Highlights the hint arrow matching \a rank (0 clears highlight). */
+		void highlightHintArrow(int rank);
+		/*! Removes all tutor candidate hint arrows from the board. */
+		void clearHintArrows();
+		/*!
+		 * Plays \a move as a human move if legal in the current position.
+		 * Returns true if the move was emitted, false otherwise.
+		 */
+		bool playSuggestedMove(const Chess::GenericMove& move);
 
 	signals:
 		/*!
@@ -141,6 +164,7 @@ class BoardScene : public QGraphicsScene
 				 const char* member);
 		void addMoveArrow(const QPointF& sourcePos,
 				  const QPointF& targetPos);
+		void rebuildHintArrows();
 		void applyTransition(const Chess::BoardTransition& transition,
 				     MoveDirection direction);
 		void updateMoves();
@@ -160,6 +184,8 @@ class BoardScene : public QGraphicsScene
 		Chess::GenericMove m_promotionMove;
 		GraphicsPiece* m_highlightPiece;
 		QGraphicsItemGroup* m_moveArrows;
+		QGraphicsItemGroup* m_hintArrows;
+		QList<HintArrow> m_hintArrowSpecs;
 		QSettings m_settings;
 };
 

@@ -1,0 +1,10 @@
+[Desktop Entry]
+Name=Cute Chess Tutor
+Comment=Chess interface with Human Augmented (HA) coaching
+GenericName=Chess Tutor
+Icon=cutechesstutor
+Exec=cutechesstutor
+Terminal=false
+Type=Application
+Categories=Game;BoardGame;
+Keywords=PGN;FEN;Database;Tutor;

@@ -20,7 +20,7 @@ set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
 set(CMAKE_AUTOUIC ON)
 
-set(QT_COMPONENTS Core Gui Widgets Concurrent Svg PrintSupport)
+set(QT_COMPONENTS Core Gui Widgets Concurrent Svg PrintSupport Network)
 if(WITH_TESTS)
 	enable_testing()
 	set(QT_COMPONENTS ${QT_COMPONENTS} Test)
@@ -241,6 +241,12 @@ add_executable(gui
 	projects/gui/src/timecontrolwidget.cpp
 	projects/gui/src/pgnimporter.cpp
 
+	projects/gui/src/tutor/tutorengine.cpp
+	projects/gui/src/tutor/tutorpromptbuilder.cpp
+	projects/gui/src/tutor/llmclient.cpp
+	projects/gui/src/tutor/tutorwidget.cpp
+	projects/gui/src/tutor/tutorcontroller.cpp
+
 	projects/gui/ui/settingsdlg.ui
 	projects/gui/ui/engineconfigdlg.ui
 	projects/gui/ui/pairtimecontroldlg.ui
@@ -268,7 +274,7 @@ if(WIN32)
 	)
 endif()
 
-set_target_properties(gui PROPERTIES OUTPUT_NAME cutechess)
+set_target_properties(gui PROPERTIES OUTPUT_NAME cutechesstutor)
 set_target_properties(gui PROPERTIES AUTOUIC_SEARCH_PATHS ${CMAKE_CURRENT_SOURCE_DIR}/projects/gui/ui)
 set_target_properties(gui PROPERTIES WIN32_EXECUTABLE ON)
 
@@ -277,7 +283,7 @@ target_include_directories(gui PRIVATE
 	$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/projects/gui/src>
 )
 
-target_link_libraries(gui Qt::Core Qt::Widgets Qt::Gui Qt::Concurrent Qt::Svg Qt::PrintSupport)
+target_link_libraries(gui Qt::Core Qt::Widgets Qt::Gui Qt::Concurrent Qt::Svg Qt::PrintSupport Qt::Network)
 target_link_libraries(gui lib)
 
 if(WITH_TESTS)
@@ -301,14 +307,26 @@ if(WITH_TESTS)
 	add_unit_test(uciengine projects/lib/tests/uciengine/tst_uciengine.cpp)
 	add_unit_test(jsonparser projects/lib/components/json/tests/parser/tst_jsonparser.cpp)
 	add_unit_test(jsonserializer projects/lib/components/json/tests/serializer/tst_jsonserializer.cpp)
+
+	add_executable(test_tutor
+		projects/gui/tests/tutor/tst_tutor.cpp
+		projects/gui/src/tutor/tutorengine.cpp
+		projects/gui/src/tutor/tutorpromptbuilder.cpp
+		projects/gui/src/tutor/llmclient.cpp
+	)
+	target_include_directories(test_tutor PRIVATE
+		$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/projects/gui/src>
+	)
+	target_link_libraries(test_tutor Qt::Core Qt::Test Qt::Network lib)
+	add_test(test_tutor test_tutor)
 endif()
 
 install(TARGETS cli DESTINATION ${CMAKE_INSTALL_BINDIR} COMPONENT Runtime)
 install(TARGETS gui DESTINATION ${CMAKE_INSTALL_BINDIR} COMPONENT Runtime)
-install(FILES dist/linux/cutechess.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications COMPONENT Runtime)
-install(FILES projects/gui/res/icons/cutechess_64x64.png DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/64x64/apps/ RENAME cutechess.png COMPONENT Runtime)
-install(FILES projects/gui/res/icons/cutechess_128x128.png DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/128x128/apps/ RENAME cutechess.png COMPONENT Runtime)
-install(FILES projects/gui/res/icons/cutechess_256x256.png DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/256x256/apps/ RENAME cutechess.png COMPONENT Runtime)
-install(FILES projects/gui/res/icons/cutechess_512x512.png DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/512x512/apps/ RENAME cutechess.png COMPONENT Runtime)
+install(FILES dist/linux/cutechesstutor.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications COMPONENT Runtime)
+install(FILES projects/gui/res/icons/cutechess_64x64.png DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/64x64/apps/ RENAME cutechesstutor.png COMPONENT Runtime)
+install(FILES projects/gui/res/icons/cutechess_128x128.png DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/128x128/apps/ RENAME cutechesstutor.png COMPONENT Runtime)
+install(FILES projects/gui/res/icons/cutechess_256x256.png DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/256x256/apps/ RENAME cutechesstutor.png COMPONENT Runtime)
+install(FILES projects/gui/res/icons/cutechess_512x512.png DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/512x512/apps/ RENAME cutechesstutor.png COMPONENT Runtime)
 install(FILES docs/cutechess-cli.6 DESTINATION ${CMAKE_INSTALL_MANDIR}/man6/ COMPONENT Documentation)
 install(FILES docs/cutechess-engines.json.5 DESTINATION ${CMAKE_INSTALL_MANDIR}/man5/ COMPONENT Documentation)

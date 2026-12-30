@@ -81,26 +81,138 @@ NewGameDialog::NewGameDialog(EngineManager* engineManager, QWidget* parent)
 		this, SLOT(onVariantChanged(QString)));
 	onVariantChanged(ui->m_gameSettings->chessVariant());
 
-	connect(ui->m_whitePlayerCpuRadio, &QRadioButton::toggled, [=](bool checked)
+	connect(ui->m_whitePlayerHumanRadio, &QRadioButton::toggled, this, [=](bool checked)
 	{
-		auto type = checked ? CPU : Human;
-		setPlayerType(Chess::Side::White, type);
+		if (checked)
+			setPlayerType(Chess::Side::White, Human);
 	});
-	connect(ui->m_blackPlayerCpuRadio, &QRadioButton::toggled, [=](bool checked)
+	connect(ui->m_whitePlayerHaRadio, &QRadioButton::toggled, this, [=](bool checked)
 	{
-		auto type = checked ? CPU : Human;
-		setPlayerType(Chess::Side::Black, type);
+		if (checked)
+			setPlayerType(Chess::Side::White, HumanAugmented);
+	});
+	connect(ui->m_whitePlayerCpuRadio, &QRadioButton::toggled, this, [=](bool checked)
+	{
+		if (checked)
+			setPlayerType(Chess::Side::White, CPU);
+	});
+	connect(ui->m_blackPlayerHumanRadio, &QRadioButton::toggled, this, [=](bool checked)
+	{
+		if (checked)
+			setPlayerType(Chess::Side::Black, Human);
+	});
+	connect(ui->m_blackPlayerHaRadio, &QRadioButton::toggled, this, [=](bool checked)
+	{
+		if (checked)
+			setPlayerType(Chess::Side::Black, HumanAugmented);
+	});
+	connect(ui->m_blackPlayerCpuRadio, &QRadioButton::toggled, this, [=](bool checked)
+	{
+		if (checked)
+			setPlayerType(Chess::Side::Black, CPU);
 	});
 
 	connect(ui->m_gameSettings, &GameSettingsWidget::statusChanged, [=](bool ok)
 	{
 		ui->m_buttonBox->button(QDialogButtonBox::Ok)->setEnabled(ok);
 	});
+
+	readSettings();
 }
 
 NewGameDialog::~NewGameDialog()
 {
 	delete ui;
+}
+
+void NewGameDialog::accept()
+{
+	writeSettings();
+	QDialog::accept();
+}
+
+void NewGameDialog::readSettings()
+{
+	QSettings s;
+	s.beginGroup(QStringLiteral("games/new_game"));
+
+	auto restoreSide = [&](Chess::Side side,
+			       const QString& engineKey,
+			       const QString& typeKey,
+			       QComboBox* combo,
+			       QRadioButton* humanRadio,
+			       QRadioButton* haRadio,
+			       QRadioButton* cpuRadio) {
+		const QString savedEngine = s.value(engineKey).toString();
+		if (!savedEngine.isEmpty())
+		{
+			const int idx = combo->findText(savedEngine);
+			if (idx >= 0)
+			{
+				combo->setCurrentIndex(idx);
+				onEngineChanged(idx, side);
+			}
+		}
+		else if (combo->currentIndex() >= 0)
+		{
+			onEngineChanged(combo->currentIndex(), side);
+		}
+
+		const QString savedType = s.value(typeKey, QStringLiteral("human")).toString();
+		if (savedType == QLatin1String("ha") && haRadio->isEnabled())
+			haRadio->setChecked(true);
+		else if (savedType == QLatin1String("cpu") && cpuRadio->isEnabled())
+			cpuRadio->setChecked(true);
+		else
+			humanRadio->setChecked(true);
+	};
+
+	restoreSide(Chess::Side::White,
+		    QStringLiteral("white_engine"),
+		    QStringLiteral("white_player_type"),
+		    ui->m_whiteEngineComboBox,
+		    ui->m_whitePlayerHumanRadio,
+		    ui->m_whitePlayerHaRadio,
+		    ui->m_whitePlayerCpuRadio);
+
+	restoreSide(Chess::Side::Black,
+		    QStringLiteral("black_engine"),
+		    QStringLiteral("black_player_type"),
+		    ui->m_blackEngineComboBox,
+		    ui->m_blackPlayerHumanRadio,
+		    ui->m_blackPlayerHaRadio,
+		    ui->m_blackPlayerCpuRadio);
+
+	s.endGroup();
+}
+
+void NewGameDialog::writeSettings() const
+{
+	auto typeToString = [](PlayerType type) -> QString {
+		switch (type)
+		{
+		case HumanAugmented: return QStringLiteral("ha");
+		case CPU:            return QStringLiteral("cpu");
+		default:             return QStringLiteral("human");
+		}
+	};
+
+	QSettings s;
+	s.beginGroup(QStringLiteral("games"));
+	ui->m_gameSettings->timeControl(Chess::Side::White).writeSettings(&s);
+
+	s.beginGroup(QStringLiteral("second_time_control"));
+	ui->m_gameSettings->timeControl(Chess::Side::Black).writeSettings(&s);
+	s.endGroup(); // "second_time_control"
+
+	s.beginGroup(QStringLiteral("new_game"));
+	s.setValue(QStringLiteral("white_player_type"), typeToString(playerType(Chess::Side::White)));
+	s.setValue(QStringLiteral("black_player_type"), typeToString(playerType(Chess::Side::Black)));
+	s.setValue(QStringLiteral("white_engine"), ui->m_whiteEngineComboBox->currentText());
+	s.setValue(QStringLiteral("black_engine"), ui->m_blackEngineComboBox->currentText());
+	s.endGroup(); // "new_game"
+
+	s.endGroup(); // "games"
 }
 
 ChessGame* NewGameDialog::createGame() const
@@ -162,26 +274,50 @@ PlayerBuilder* NewGameDialog::createPlayerBuilder(Chess::Side side) const
 	}
 	bool ignoreFlag = QSettings().value("games/human_can_play_after_timeout",
 					   true).toBool();
-	return new HumanBuilder(CuteChessApplication::userName(), ignoreFlag);
+	QString playerName = CuteChessApplication::userName();
+	if (playerType(side) == HumanAugmented)
+		playerName += tr(" (HA)");
+	return new HumanBuilder(playerName, ignoreFlag);
+}
+
+bool NewGameDialog::isHumanAugmented(Chess::Side side) const
+{
+	return playerType(side) == HumanAugmented;
+}
+
+HaGameConfig NewGameDialog::haGameConfig() const
+{
+	HaGameConfig cfg;
+	for (int i = 0; i < 2; ++i)
+	{
+		auto side = Chess::Side::Type(i);
+		if (playerType(side) == HumanAugmented)
+		{
+			cfg.enabled[i] = true;
+			cfg.advisorConfig[i] = m_engineConfig[i];
+		}
+	}
+	return cfg;
 }
 
 void NewGameDialog::setPlayerType(Chess::Side side, PlayerType type)
 {
+	const bool needsEngine = (type == CPU || type == HumanAugmented);
 	if (side == Chess::Side::White)
 	{
-		ui->m_whiteEngineComboBox->setEnabled(type == CPU);
-		ui->m_configureWhiteEngineButton->setEnabled(type == CPU);
+		ui->m_whiteEngineComboBox->setEnabled(needsEngine);
+		ui->m_configureWhiteEngineButton->setEnabled(needsEngine);
 	}
 	else
 	{
-		ui->m_blackEngineComboBox->setEnabled(type == CPU);
-		ui->m_configureBlackEngineButton->setEnabled(type == CPU);
+		ui->m_blackEngineComboBox->setEnabled(needsEngine);
+		ui->m_configureBlackEngineButton->setEnabled(needsEngine);
 	}
 
 	int humanCount = 0;
-	if (playerType(Chess::Side::White) == Human)
+	if (playerType(Chess::Side::White) != CPU)
 		humanCount++;
-	if (playerType(Chess::Side::Black) == Human)
+	if (playerType(Chess::Side::Black) != CPU)
 		humanCount++;
 	ui->m_gameSettings->onHumanCountChanged(humanCount);
 }
@@ -191,9 +327,21 @@ NewGameDialog::PlayerType NewGameDialog::playerType(Chess::Side side) const
 	Q_ASSERT(!side.isNull());
 
 	if (side == Chess::Side::White)
-		return (ui->m_whitePlayerHumanRadio->isChecked()) ? Human : CPU;
+	{
+		if (ui->m_whitePlayerCpuRadio->isChecked())
+			return CPU;
+		if (ui->m_whitePlayerHaRadio->isChecked())
+			return HumanAugmented;
+		return Human;
+	}
 	else
-		return (ui->m_blackPlayerHumanRadio->isChecked()) ? Human : CPU;
+	{
+		if (ui->m_blackPlayerCpuRadio->isChecked())
+			return CPU;
+		if (ui->m_blackPlayerHaRadio->isChecked())
+			return HumanAugmented;
+		return Human;
+	}
 }
 
 void NewGameDialog::configureEngine()
@@ -224,6 +372,8 @@ void NewGameDialog::onVariantChanged(const QString& variant)
 
 	ui->m_whitePlayerCpuRadio->setDisabled(empty);
 	ui->m_blackPlayerCpuRadio->setDisabled(empty);
+	ui->m_whitePlayerHaRadio->setDisabled(empty);
+	ui->m_blackPlayerHaRadio->setDisabled(empty);
 }
 
 void NewGameDialog::onEngineChanged(int index, Chess::Side side)

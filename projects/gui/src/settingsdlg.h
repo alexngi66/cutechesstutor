@@ -24,6 +24,7 @@
 namespace Ui {
 	class SettingsDialog;
 }
+class LlmClient;
 
 /*!
  * \brief Dialog for configuring global settings
@@ -47,10 +48,19 @@ class SettingsDialog : public QDialog
 		void browseDefaultPgnOutFile();
 		void browseTournamentDefaultPgnOutFile();
 		void browseTournamentDefaultEpdOutFile();
+		void refreshAdvisorEngines();
+		void updateLlmProviderUi();
+		void fetchOllamaModels();
+		void onOllamaModelsFetched(const QStringList& models, const QString& errorMessage);
+		void fetchGeminiModels();
+		void onGeminiModelsFetched(const QStringList& models, const QString& errorMessage);
 
 	private:
 		void readSettings();
+		void saveTutorSettings();
 
+		LlmClient* m_llmClient;
+		bool m_loadingTutorSettings;
 		Ui::SettingsDialog* ui;
 };
 

@@ -403,6 +403,382 @@
        </item>
       </layout>
      </widget>
+     <widget class="QWidget" name="m_tutorTab">
+      <attribute name="title">
+       <string>Tutor (HA)</string>
+      </attribute>
+      <layout class="QVBoxLayout" name="tutorTabLayout">
+       <item>
+        <widget class="QGroupBox" name="m_tutorEngineGroup">
+         <property name="title">
+          <string>Advisor Engine (Second UCI Instance)</string>
+         </property>
+         <layout class="QFormLayout" name="tutorEngineForm">
+          <item row="0" column="0">
+           <widget class="QLabel" name="m_tutorEngineLabel">
+            <property name="text">
+             <string>Default advisor engine:</string>
+            </property>
+           </widget>
+          </item>
+          <item row="0" column="1">
+           <widget class="QComboBox" name="m_tutorEngineCombo"/>
+          </item>
+          <item row="1" column="0">
+           <widget class="QLabel" name="m_tutorMultiPvLabel">
+            <property name="text">
+             <string>Candidate moves (MultiPV):</string>
+            </property>
+           </widget>
+          </item>
+          <item row="1" column="1">
+           <widget class="QSpinBox" name="m_tutorMultiPvSpin">
+            <property name="minimum">
+             <number>1</number>
+            </property>
+            <property name="maximum">
+             <number>5</number>
+            </property>
+            <property name="value">
+             <number>3</number>
+            </property>
+           </widget>
+          </item>
+          <item row="2" column="0">
+           <widget class="QLabel" name="m_tutorDepthLabel">
+            <property name="text">
+             <string>Search depth limit:</string>
+            </property>
+           </widget>
+          </item>
+          <item row="2" column="1">
+           <widget class="QSpinBox" name="m_tutorDepthSpin">
+            <property name="specialValueText">
+             <string>No limit</string>
+            </property>
+            <property name="maximum">
+             <number>40</number>
+            </property>
+            <property name="value">
+             <number>16</number>
+            </property>
+           </widget>
+          </item>
+          <item row="3" column="0">
+           <widget class="QLabel" name="m_tutorMoveTimeLabel">
+            <property name="text">
+             <string>Time limit per move:</string>
+            </property>
+           </widget>
+          </item>
+          <item row="3" column="1">
+           <widget class="QSpinBox" name="m_tutorMoveTimeSpin">
+            <property name="toolTip">
+             <string>Maximum time per move for the advisor engine. In timed games, automatically clamped to stay strictly shorter than the human's remaining clock (leaving at least 50% or 2s to decide).</string>
+            </property>
+            <property name="specialValueText">
+             <string>No limit</string>
+            </property>
+            <property name="suffix">
+             <string> ms</string>
+            </property>
+            <property name="maximum">
+             <number>120000</number>
+            </property>
+            <property name="singleStep">
+             <number>500</number>
+            </property>
+            <property name="value">
+             <number>1500</number>
+            </property>
+           </widget>
+          </item>
+          <item row="4" column="0">
+           <widget class="QLabel" name="m_tutorThreadsLabel">
+            <property name="text">
+             <string>Advisor threads:</string>
+            </property>
+           </widget>
+          </item>
+          <item row="4" column="1">
+           <widget class="QSpinBox" name="m_tutorThreadsSpin">
+            <property name="minimum">
+             <number>1</number>
+            </property>
+            <property name="maximum">
+             <number>16</number>
+            </property>
+            <property name="value">
+             <number>2</number>
+            </property>
+           </widget>
+          </item>
+         </layout>
+        </widget>
+       </item>
+       <item>
+        <widget class="QGroupBox" name="m_tutorLlmGroup">
+         <property name="title">
+          <string>LLM Commentary Backend</string>
+         </property>
+         <layout class="QVBoxLayout" name="tutorLlmLayout">
+          <item>
+           <layout class="QFormLayout" name="tutorProviderForm">
+            <item row="0" column="0">
+             <widget class="QLabel" name="m_tutorProviderLabel">
+              <property name="text">
+               <string>Provider:</string>
+              </property>
+             </widget>
+            </item>
+            <item row="0" column="1">
+             <widget class="QComboBox" name="m_tutorProviderCombo"/>
+            </item>
+            <item row="1" column="0">
+             <widget class="QLabel" name="m_tutorTempLabel">
+              <property name="text">
+               <string>Temperature:</string>
+              </property>
+             </widget>
+            </item>
+            <item row="1" column="1">
+             <widget class="QDoubleSpinBox" name="m_tutorTempSpin">
+              <property name="decimals">
+               <number>1</number>
+              </property>
+              <property name="maximum">
+               <double>1.500000000000000</double>
+              </property>
+              <property name="singleStep">
+               <double>0.100000000000000</double>
+              </property>
+              <property name="value">
+               <double>0.400000000000000</double>
+              </property>
+             </widget>
+            </item>
+            <item row="2" column="0">
+             <widget class="QLabel" name="m_tutorThinkingLabel">
+              <property name="text">
+               <string>Thinking mode:</string>
+              </property>
+             </widget>
+            </item>
+            <item row="2" column="1">
+             <widget class="QComboBox" name="m_tutorThinkingCombo">
+              <property name="toolTip">
+               <string>Controls internal reasoning for thinking models (Gemini 2.5/3/4 and Ollama reasoning models). 'Off' is fastest for live play.</string>
+              </property>
+             </widget>
+            </item>
+           </layout>
+          </item>
+          <item>
+           <widget class="QWidget" name="m_ollamaContainer" native="true">
+            <layout class="QFormLayout" name="ollamaForm">
+             <property name="leftMargin">
+              <number>0</number>
+             </property>
+             <property name="topMargin">
+              <number>0</number>
+             </property>
+             <property name="rightMargin">
+              <number>0</number>
+             </property>
+             <property name="bottomMargin">
+              <number>0</number>
+             </property>
+             <item row="0" column="0">
+              <widget class="QLabel" name="m_ollamaUrlLabel">
+               <property name="text">
+                <string>Ollama server URL:</string>
+               </property>
+              </widget>
+             </item>
+             <item row="0" column="1">
+              <widget class="QLineEdit" name="m_ollamaUrlEdit">
+               <property name="placeholderText">
+                <string>http://192.168.1.50:11434</string>
+               </property>
+              </widget>
+             </item>
+             <item row="1" column="0">
+              <widget class="QLabel" name="m_ollamaModelLabel">
+               <property name="text">
+                <string>Ollama model:</string>
+               </property>
+              </widget>
+             </item>
+             <item row="1" column="1">
+              <layout class="QHBoxLayout" name="ollamaModelLayout">
+               <item>
+                <widget class="QComboBox" name="m_ollamaModelCombo">
+                 <property name="editable">
+                  <bool>true</bool>
+                 </property>
+                 <property name="sizePolicy">
+                  <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
+                   <horstretch>0</horstretch>
+                   <verstretch>0</verstretch>
+                  </sizepolicy>
+                 </property>
+                </widget>
+               </item>
+               <item>
+                <widget class="QPushButton" name="m_fetchOllamaModelsBtn">
+                 <property name="text">
+                  <string>Fetch Models</string>
+                 </property>
+                </widget>
+               </item>
+              </layout>
+             </item>
+             <item row="2" column="1">
+              <widget class="QLabel" name="m_ollamaStatusLabel">
+               <property name="text">
+                <string/>
+               </property>
+               <property name="wordWrap">
+                <bool>true</bool>
+               </property>
+              </widget>
+             </item>
+            </layout>
+           </widget>
+          </item>
+          <item>
+           <widget class="QWidget" name="m_geminiContainer" native="true">
+            <layout class="QFormLayout" name="geminiForm">
+             <property name="leftMargin">
+              <number>0</number>
+             </property>
+             <property name="topMargin">
+              <number>0</number>
+             </property>
+             <property name="rightMargin">
+              <number>0</number>
+             </property>
+             <property name="bottomMargin">
+              <number>0</number>
+             </property>
+             <item row="0" column="0">
+              <widget class="QLabel" name="m_geminiKeyLabel">
+               <property name="text">
+                <string>Gemini API key:</string>
+               </property>
+              </widget>
+             </item>
+             <item row="0" column="1">
+              <widget class="QLineEdit" name="m_geminiKeyEdit">
+               <property name="echoMode">
+                <enum>QLineEdit::Password</enum>
+               </property>
+               <property name="placeholderText">
+                <string>Leave blank to use GEMINI_API_KEY env var</string>
+               </property>
+              </widget>
+             </item>
+             <item row="1" column="0">
+              <widget class="QLabel" name="m_geminiModelLabel">
+               <property name="text">
+                <string>Gemini model:</string>
+               </property>
+              </widget>
+             </item>
+             <item row="1" column="1">
+              <layout class="QHBoxLayout" name="geminiModelLayout">
+               <item>
+                <widget class="QComboBox" name="m_geminiModelCombo">
+                 <property name="editable">
+                  <bool>true</bool>
+                 </property>
+                 <property name="sizePolicy">
+                  <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
+                   <horstretch>0</horstretch>
+                   <verstretch>0</verstretch>
+                  </sizepolicy>
+                 </property>
+                </widget>
+               </item>
+               <item>
+                <widget class="QPushButton" name="m_fetchGeminiModelsBtn">
+                 <property name="text">
+                  <string>Fetch Models</string>
+                 </property>
+                </widget>
+               </item>
+              </layout>
+             </item>
+             <item row="2" column="1">
+              <widget class="QLabel" name="m_geminiStatusLabel">
+               <property name="text">
+                <string/>
+               </property>
+               <property name="wordWrap">
+                <bool>true</bool>
+               </property>
+              </widget>
+             </item>
+            </layout>
+           </widget>
+          </item>
+         </layout>
+        </widget>
+       </item>
+       <item>
+        <widget class="QGroupBox" name="m_tutorCoachingGroup">
+         <property name="title">
+          <string>Coaching Preferences</string>
+         </property>
+         <layout class="QFormLayout" name="tutorCoachingForm">
+          <item row="0" column="0">
+           <widget class="QCheckBox" name="m_tutorAutoAnalyzeCheck">
+            <property name="text">
+             <string>Automatically analyze on HA turn</string>
+            </property>
+            <property name="checked">
+             <bool>true</bool>
+            </property>
+           </widget>
+          </item>
+          <item row="1" column="0">
+           <widget class="QCheckBox" name="m_tutorShowArrowsCheck">
+            <property name="text">
+             <string>Show candidate move arrows on board</string>
+            </property>
+            <property name="checked">
+             <bool>true</bool>
+            </property>
+           </widget>
+          </item>
+          <item row="2" column="0">
+           <widget class="QLabel" name="m_tutorSkillLabel">
+            <property name="text">
+             <string>Explanation level:</string>
+            </property>
+           </widget>
+          </item>
+          <item row="2" column="1">
+           <widget class="QComboBox" name="m_tutorSkillCombo"/>
+          </item>
+         </layout>
+        </widget>
+       </item>
+       <item>
+        <spacer name="tutorVerticalSpacer">
+         <property name="orientation">
+          <enum>Qt::Vertical</enum>
+         </property>
+         <property name="sizeHint" stdset="0">
+          <size>
+           <width>20</width>
+           <height>20</height>
+          </size>
+         </property>
+        </spacer>
+       </item>
+      </layout>
+     </widget>
     </widget>
    </item>
   </layout>

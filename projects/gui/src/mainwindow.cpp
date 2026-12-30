@@ -55,6 +55,8 @@
 #include "evalwidget.h"
 #include "boardview/boardscene.h"
 #include "tournamentresultsdlg.h"
+#include "tutor/tutorwidget.h"
+#include "tutor/tutorcontroller.h"
 
 #if 0
 #include <modeltest.h>
@@ -103,6 +105,10 @@ MainWindow::MainWindow(ChessGame* game)
 	m_evalWidgets[0] = new EvalWidget(this);
 	m_evalWidgets[1] = new EvalWidget(this);
 
+	m_tutorDock = nullptr;
+	m_tutorWidget = new TutorWidget(this);
+	m_tutorController = new TutorController(m_tutorWidget, this);
+
 	QVBoxLayout* mainLayout = new QVBoxLayout();
 	mainLayout->addWidget(m_gameViewer);
 
@@ -128,6 +134,10 @@ MainWindow::MainWindow(ChessGame* game)
 	connect(CuteChessApplication::instance()->gameManager(),
 		SIGNAL(finished()), this, SLOT(onGameManagerFinished()),
 		Qt::QueuedConnection);
+	connect(m_tutorController, &TutorController::saveCommentRequested,
+		this, &MainWindow::saveTutorComment);
+	connect(m_tutorController, &TutorController::debugMessage,
+		m_engineDebugLog, &PlainTextLog::appendPlainText);
 
 	readSettings();
 	addGame(game);
@@ -135,6 +145,8 @@ MainWindow::MainWindow(ChessGame* game)
 
 MainWindow::~MainWindow()
 {
+	if (m_tutorController)
+		m_tutorController->shutdown();
 }
 
 void MainWindow::createActions()
@@ -212,7 +224,7 @@ void MainWindow::createActions()
 	m_showNextTabAct->setShortcut(QKeySequence(Qt::ControlModifier | Qt::Key_Tab));
 	#endif
 
-	m_aboutAct = new QAction(tr("&About Cute Chess..."), this);
+	m_aboutAct = new QAction(tr("&About Cute Chess Tutor..."), this);
 	m_aboutAct->setMenuRole(QAction::AboutRole);
 
 	connect(m_newGameAct, SIGNAL(triggered()), this, SLOT(newGame()));
@@ -398,6 +410,14 @@ void MainWindow::createDockWindows()
 	tabifyDockWidget(moveListDock, tagsDock);
 	moveListDock->raise();
 
+	// Tutor (HA) dock — hidden until toggled or an HA game starts
+	m_tutorDock = new QDockWidget(tr("Tutor (HA)"), this);
+	m_tutorDock->setObjectName("TutorDock");
+	m_tutorDock->setWidget(m_tutorWidget);
+	addDockWidget(Qt::RightDockWidgetArea, m_tutorDock);
+	tabifyDockWidget(whiteEvalDock, m_tutorDock);
+	m_tutorDock->close();
+
 	// Add toggle view actions to the View menu
 	m_viewMenu->addAction(moveListDock->toggleViewAction());
 	m_viewMenu->addAction(tagsDock->toggleViewAction());
@@ -405,6 +425,7 @@ void MainWindow::createDockWindows()
 	m_viewMenu->addAction(evalHistoryDock->toggleViewAction());
 	m_viewMenu->addAction(whiteEvalDock->toggleViewAction());
 	m_viewMenu->addAction(blackEvalDock->toggleViewAction());
+	m_viewMenu->addAction(m_tutorDock->toggleViewAction());
 }
 
 void MainWindow::readSettings()
@@ -437,6 +458,8 @@ void MainWindow::addGame(ChessGame* game)
 {
 	Tournament* tournament = qobject_cast<Tournament*>(QObject::sender());
 	TabData tab(game, tournament);
+	if (m_pendingHaConfigs.contains(game))
+		tab.m_haConfig = m_pendingHaConfigs.take(game);
 
 	if (tournament)
 	{
@@ -547,6 +570,7 @@ void MainWindow::setCurrentGame(const TabData& gameData)
 	}
 
 	m_game = gameData.m_game;
+	m_tutorController->detachGame();
 
 	lockCurrentGame();
 
@@ -620,6 +644,13 @@ void MainWindow::setCurrentGame(const TabData& gameData)
 
 	if (m_game->boardShouldBeFlipped())
 		m_gameViewer->boardScene()->flip();
+
+	m_tutorController->attachGame(m_game, gameData.m_pgn, gameData.m_haConfig, m_gameViewer);
+	if (gameData.m_haConfig.isAnyEnabled() && m_tutorDock)
+	{
+		m_tutorDock->show();
+		m_tutorDock->raise();
+	}
 
 	updateMenus();
 	updateWindowTitle();
@@ -729,6 +760,10 @@ void MainWindow::newGame()
 		dlg.createPlayerBuilder(Chess::Side::Black)
 	};
 
+	const HaGameConfig haConfig = dlg.haGameConfig();
+	if (haConfig.isAnyEnabled())
+		m_pendingHaConfigs.insert(game, haConfig);
+
 	if (builders[game->board()->sideToMove()]->isHuman())
 		game->pause();
 
@@ -743,6 +778,7 @@ void MainWindow::newGame()
 
 void MainWindow::onGameStartFailed(ChessGame* game)
 {
+	m_pendingHaConfigs.remove(game);
 	QMessageBox::critical(this, tr("Game Error"), game->errorString());
 }
 
@@ -966,6 +1002,34 @@ void MainWindow::editMoveComment(int ply, const QString& comment)
 	}
 }
 
+void MainWindow::saveTutorComment(const QString& commentary)
+{
+	const int idx = m_tabBar->currentIndex();
+	if (idx < 0 || idx >= m_tabs.size() || commentary.trimmed().isEmpty())
+		return;
+
+	lockCurrentGame();
+	PgnGame* pgn = m_tabs.at(idx).m_pgn;
+	if (!pgn || pgn->moves().isEmpty())
+	{
+		unlockCurrentGame();
+		QMessageBox::information(this, tr("Save Coach Commentary"),
+			tr("Play at least one move before saving commentary to a PGN move comment."));
+		return;
+	}
+
+	const int ply = pgn->moves().size() - 1;
+	PgnGame::MoveData md(pgn->moves().at(ply));
+	md.comment = md.comment.isEmpty()
+		? commentary.trimmed()
+		: QStringLiteral("%1\n\n%2").arg(md.comment, commentary.trimmed());
+	pgn->setMove(ply, md);
+	unlockCurrentGame();
+
+	m_moveList->setMove(ply, md.move, md.moveString, md.comment);
+	setWindowModified(true);
+}
+
 void MainWindow::copyFen()
 {
 	QClipboard* cb = CuteChessApplication::clipboard();
@@ -1013,8 +1077,9 @@ void MainWindow::pasteFen()
 void MainWindow::showAboutDialog()
 {
 	QString html;
-	html += "<h3>" + QString("Cute Chess %1")
+	html += "<h3>" + QString("Cute Chess Tutor %1")
 		.arg(CuteChessApplication::applicationVersion()) + "</h3>";
+	html += "<p>" + tr("Based on Cute Chess with Human Augmented (HA) coaching.") + "</p>";
 	html += "<p>" + tr("Using Qt version %1").arg(qVersion()) + "</p>";
 	html += "<p>" + tr("Running on %1/%2").arg(QSysInfo::prettyProductName(), QSysInfo::currentCpuArchitecture()) + "</p>";
 	html += "<p>" + tr("Copyright 2008-2020 "
@@ -1025,7 +1090,7 @@ void MainWindow::showAboutDialog()
 			   "PURPOSE.") + "</p>";
 	html += "<a href=\"http://cutechess.com\">cutechess.com</a><br>";
 
-	QMessageBox::about(this, tr("About Cute Chess"), html);
+	QMessageBox::about(this, tr("About Cute Chess Tutor"), html);
 }
 
 void MainWindow::lockCurrentGame()
@@ -1113,6 +1178,7 @@ void MainWindow::closeEvent(QCloseEvent* event)
 {
 	if (m_readyToClose)
 	{
+		m_tutorController->shutdown();
 		writeSettings();
 		QMainWindow::closeEvent(event);
 		return;

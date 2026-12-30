@@ -23,7 +23,11 @@
 #include <QParallelAnimationGroup>
 #include <QSequentialAnimationGroup>
 #include <QGraphicsPolygonItem>
+#include <QGraphicsEllipseItem>
 #include <QGraphicsTextItem>
+#include <QBrush>
+#include <QFont>
+#include <QPen>
 #include <QSettings>
 #include <algorithm>
 #include <board/board.h>
@@ -48,7 +52,8 @@ BoardScene::BoardScene(QObject* parent)
 	  m_anim(nullptr),
 	  m_renderer(new QSvgRenderer(QString(":/default.svg"), this)),
 	  m_highlightPiece(nullptr),
-	  m_moveArrows(nullptr)
+	  m_moveArrows(nullptr),
+	  m_hintArrows(nullptr)
 {
 }
 
@@ -77,6 +82,8 @@ void BoardScene::setBoard(Chess::Board* board)
 	m_chooser = nullptr;
 	m_highlightPiece = nullptr;
 	m_moveArrows = nullptr;
+	m_hintArrows = nullptr;
+	m_hintArrowSpecs.clear();
 	m_board = board;
 }
 
@@ -93,6 +100,8 @@ void BoardScene::populate()
 	m_chooser = nullptr;
 	m_highlightPiece = nullptr;
 	m_moveArrows = nullptr;
+	m_hintArrows = nullptr;
+	m_hintArrowSpecs.clear();
 
 	m_squares = new GraphicsBoard(m_board->width(),
 				      m_board->height(),
@@ -148,6 +157,7 @@ void BoardScene::makeMove(const Chess::Move& move)
 	delete m_moveArrows;
 	m_moveArrows = new QGraphicsItemGroup(m_squares);
 	m_moveArrows->setZValue(1);
+	clearHintArrows();
 
 	Q_ASSERT(!move.isNull());
 	Q_ASSERT(m_board->isLegalMove(move));
@@ -168,6 +178,7 @@ void BoardScene::undoMove()
 	stopAnimation();
 	delete m_moveArrows;
 	m_moveArrows = nullptr;
+	clearHintArrows();
 
 	m_board->undoMove();
 	applyTransition(m_history.takeLast(), Backward);
@@ -215,6 +226,7 @@ void BoardScene::flip()
 		qreal angle = 180 - m_moveArrows->rotation();
 		m_moveArrows->setRotation(angle);
 	}
+	rebuildHintArrows();
 
 	group->start(QAbstractAnimation::DeleteWhenStopped);
 }
@@ -557,6 +569,129 @@ void BoardScene::addMoveArrow(const QPointF& sourcePos,
 	item->setPos(targetPos);
 
 	m_moveArrows->addToGroup(item);
+}
+
+void BoardScene::setHintArrows(const QList<HintArrow>& arrows)
+{
+	m_hintArrowSpecs = arrows;
+	rebuildHintArrows();
+}
+
+void BoardScene::highlightHintArrow(int rank)
+{
+	bool changed = false;
+	for (auto& spec : m_hintArrowSpecs)
+	{
+		const bool want = (rank > 0 && spec.rank == rank);
+		if (spec.highlighted != want)
+		{
+			spec.highlighted = want;
+			changed = true;
+		}
+	}
+	if (changed)
+		rebuildHintArrows();
+}
+
+void BoardScene::clearHintArrows()
+{
+	m_hintArrowSpecs.clear();
+	delete m_hintArrows;
+	m_hintArrows = nullptr;
+}
+
+bool BoardScene::playSuggestedMove(const Chess::GenericMove& move)
+{
+	if (!m_board || !m_board->result().isNone())
+		return false;
+
+	const Chess::Move m = m_board->moveFromGenericMove(move);
+	if (m.isNull() || !m_board->isLegalMove(m))
+		return false;
+
+	cancelUserMove();
+	clearHintArrows();
+	emit humanMove(move, m_board->sideToMove());
+	return true;
+}
+
+void BoardScene::rebuildHintArrows()
+{
+	delete m_hintArrows;
+	m_hintArrows = nullptr;
+
+	if (!m_squares || m_hintArrowSpecs.isEmpty())
+		return;
+
+	m_hintArrows = new QGraphicsItemGroup(m_squares);
+	m_hintArrows->setZValue(1.5);
+
+	// Draw non-highlighted arrows first so highlighted arrow sits on top.
+	QList<HintArrow> ordered = m_hintArrowSpecs;
+	std::stable_sort(ordered.begin(), ordered.end(),
+			 [](const HintArrow& a, const HintArrow& b) {
+				 return !a.highlighted && b.highlighted;
+			 });
+
+	for (const auto& spec : ordered)
+	{
+		if (!spec.source.isValid() || !spec.target.isValid())
+			continue;
+
+		const QPointF sourcePos = m_squares->squarePos(spec.source);
+		const QPointF targetPos = m_squares->squarePos(spec.target);
+		const QLineF origline(sourcePos, targetPos);
+		const qreal length = origline.length();
+		if (length < 1.0)
+			continue;
+
+		const qreal size = s_squareSize / (spec.highlighted ? 6.0 : 7.2);
+		const qreal skew = size * (spec.highlighted ? 0.58 : 0.45);
+		const qreal risex = 3.0;
+		const qreal risey = 2.0;
+
+		QPolygonF arrow;
+		arrow << QPointF(            0,             0);
+		arrow << QPointF(-risex * size,  risey * size);
+		arrow << QPointF(-risex * size,          skew);
+		arrow << QPointF(      -length,          skew);
+		arrow << QPointF(      -length,         -skew);
+		arrow << QPointF(-risex * size,         -skew);
+		arrow << QPointF(-risex * size, -risey * size);
+
+		auto* item = new QGraphicsPolygonItem(arrow);
+		const QColor color = spec.color.isValid() ? spec.color : QColor(0x2e, 0x7d, 0x32);
+		item->setPen(QPen(color.darker(120), spec.highlighted ? 1.8 : 1.0));
+		item->setBrush(color);
+		item->setOpacity(spec.highlighted ? 0.85 : 0.48);
+		item->setRotation(-origline.angle());
+		item->setPos(targetPos);
+		m_hintArrows->addToGroup(item);
+
+		// Rank badge near the target square (always upright even when board is flipped)
+		const qreal badgeRadius = s_squareSize * 0.16;
+		const QPointF badgeCenter = targetPos + QPointF(s_squareSize * 0.28, -s_squareSize * 0.28);
+		auto* badge = new QGraphicsEllipseItem(
+			badgeCenter.x() - badgeRadius,
+			badgeCenter.y() - badgeRadius,
+			badgeRadius * 2.0,
+			badgeRadius * 2.0);
+		badge->setBrush(color);
+		badge->setPen(QPen(Qt::white, 1.2));
+		badge->setOpacity(spec.highlighted ? 0.98 : 0.82);
+		m_hintArrows->addToGroup(badge);
+
+		auto* label = new QGraphicsTextItem(QString::number(spec.rank));
+		QFont font = label->font();
+		font.setBold(true);
+		font.setPointSizeF(7.5);
+		label->setFont(font);
+		label->setDefaultTextColor(Qt::white);
+		const QRectF tr = label->boundingRect();
+		label->setPos(badgeCenter.x() - tr.width() / 2.0,
+			      badgeCenter.y() - tr.height() / 2.0);
+		m_hintArrows->addToGroup(label);
+	}
 }
 
 void BoardScene::applyTransition(const Chess::BoardTransition& transition,

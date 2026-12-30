@@ -22,6 +22,7 @@
 #include <QDialog>
 #include <board/side.h>
 #include <engineconfiguration.h>
+#include "tutor/tutortypes.h"
 
 class ChessGame;
 class PlayerBuilder;
@@ -46,6 +47,8 @@ class NewGameDialog : public QDialog
 		{
 			/*! Human player. */
 			Human,
+			/*! Human player assisted by an advisor engine and LLM coach. */
+			HumanAugmented,
 			/*! Computer controlled player. */
 			CPU
 		};
@@ -63,6 +66,13 @@ class NewGameDialog : public QDialog
 		ChessGame* createGame() const;
 		/*! Creates and returns the PlayerBuilder for \a side. */
 		PlayerBuilder* createPlayerBuilder(Chess::Side side) const;
+		/*! Returns true if \a side is configured as Human Augmented (HA). */
+		bool isHumanAugmented(Chess::Side side) const;
+		/*! Returns the per-game HA configuration (enabled sides & advisor engines). */
+		HaGameConfig haGameConfig() const;
+
+	public slots:
+		virtual void accept() override;
 
 	private slots:
 		void configureEngine();
@@ -72,6 +82,8 @@ class NewGameDialog : public QDialog
 	private:
 		void setPlayerType(Chess::Side side, PlayerType type);
 		PlayerType playerType(Chess::Side side) const;
+		void readSettings();
+		void writeSettings() const;
 
 		EngineManager* m_engineManager;
 		EngineConfigurationModel* m_engines;

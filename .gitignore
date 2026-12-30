@@ -1,8 +1,10 @@
 # main executables
 projects/gui/cutechess
+projects/gui/cutechesstutor
 projects/cli/cutechess-cli
 Cute Chess.app/
 cutechess.exe
+cutechesstutor.exe
 cutechess-cli.exe
 
 # test executables
@@ -40,6 +42,7 @@ docs/api/html/
 .rcc/
 .moc/
 .obj/
+build/
 
 # other temporary files
 *~

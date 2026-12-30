@@ -26,6 +26,7 @@
 ChessClock::ChessClock(QWidget* parent)
 	: QWidget(parent),
 	  m_totalTime(0),
+	  m_remainingAtStop(0),
 	  m_timerId(-1),
 	  m_infiniteTime(false),
 	  m_nameLabel(new QLabel()),
@@ -64,10 +65,27 @@ void ChessClock::setInfiniteTime(bool infinite)
 	m_timeLabel->setText(QString::fromUtf8("<h1>\xE2\x88\x9E</h1>"));
 }
 
+bool ChessClock::isInfinite() const
+{
+	return m_infiniteTime;
+}
+
+int ChessClock::remainingTimeMs() const
+{
+	if (m_infiniteTime)
+		return 0;
+	if (m_timerId != -1 && m_time.isValid())
+		return qMax(0, m_totalTime - int(m_time.elapsed()));
+	return qMax(0, m_remainingAtStop);
+}
+
 void ChessClock::setTime(int totalTime)
 {
 	if (m_infiniteTime)
 		return;
+
+	if (m_timerId == -1)
+		m_remainingAtStop = totalTime;
 
 	QTime timeLeft = QTime(0, 0).addMSecs(abs(totalTime + 500));
 
@@ -98,6 +116,7 @@ void ChessClock::start(int totalTime)
 	{
 		m_time.start();
 		m_totalTime = totalTime;
+		m_remainingAtStop = totalTime;
 		m_timerId = startTimer(1000);
 		setTime(totalTime);
 	}
@@ -109,7 +128,13 @@ void ChessClock::stop()
 
 	stopTimer();
 	if (!m_infiniteTime)
-		setTime(m_totalTime - m_time.elapsed());
+	{
+		const int remaining = m_time.isValid()
+			? m_totalTime - int(m_time.elapsed())
+			: m_remainingAtStop;
+		m_remainingAtStop = remaining;
+		setTime(remaining);
+	}
 }
 
 void ChessClock::timerEvent(QTimerEvent* event)

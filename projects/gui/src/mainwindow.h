@@ -20,8 +20,10 @@
 #define MAINWINDOW_H
 
 #include <QMainWindow>
+#include <QHash>
 #include <QPointer>
 #include <board/side.h>
+#include "tutor/tutortypes.h"
 
 namespace Chess {
 	class Board;
@@ -42,6 +44,9 @@ class Tournament;
 class GameTabBar;
 class EvalHistory;
 class EvalWidget;
+class QDockWidget;
+class TutorWidget;
+class TutorController;
 
 /**
  * MainWindow
@@ -89,6 +94,7 @@ class MainWindow : public QMainWindow
 		void adjudicateWhiteWin();
 		void adjudicateBlackWin();
 		void resignGame();
+		void saveTutorComment(const QString& commentary);
 
 	private:
 		struct TabData
@@ -102,6 +108,7 @@ class MainWindow : public QMainWindow
 			Tournament* m_tournament;
 			QString m_titleSuffix;
 			bool m_finished;
+			HaGameConfig m_haConfig;
 		};
 
 		void createActions();
@@ -164,6 +171,11 @@ class MainWindow : public QMainWindow
 
 		EvalHistory* m_evalHistory;
 		EvalWidget* m_evalWidgets[2];
+
+		QDockWidget* m_tutorDock;
+		TutorWidget* m_tutorWidget;
+		TutorController* m_tutorController;
+		QHash<ChessGame*, HaGameConfig> m_pendingHaConfigs;
 
 		QPointer<ChessGame> m_game;
 		QPointer<ChessPlayer> m_players[2];

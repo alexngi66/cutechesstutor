@@ -31,6 +31,9 @@ class ChessClock: public QWidget
 	
 	public:
 		ChessClock(QWidget* parent = nullptr);
+
+		bool isInfinite() const;
+		int remainingTimeMs() const;
 	
 	public slots:
 		void setPlayerName(const QString& name);
@@ -46,6 +49,7 @@ class ChessClock: public QWidget
 		void stopTimer();
 
 		int m_totalTime;
+		int m_remainingAtStop;
 		int m_timerId;
 		bool m_infiniteTime;
 		QElapsedTimer m_time;

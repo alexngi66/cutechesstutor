@@ -76,6 +76,7 @@ CuteChessApplication::CuteChessApplication(int& argc, char* argv[])
 	QCoreApplication::setOrganizationDomain("cutechess.com");
 	QCoreApplication::setApplicationName("cutechess");
 	QCoreApplication::setApplicationVersion(CUTECHESS_VERSION);
+	QGuiApplication::setApplicationDisplayName(QStringLiteral("Cute Chess Tutor"));
 
 	// Use Ini format on all platforms
 	QSettings::setDefaultFormat(QSettings::IniFormat);

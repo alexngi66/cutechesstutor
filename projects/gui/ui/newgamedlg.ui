@@ -36,6 +36,19 @@
          </widget>
         </item>
         <item>
+         <widget class="QRadioButton" name="m_whitePlayerHaRadio">
+          <property name="enabled">
+           <bool>false</bool>
+          </property>
+          <property name="toolTip">
+           <string>Play yourself with a second engine proposing the top 3 moves and an LLM coach</string>
+          </property>
+          <property name="text">
+           <string>Human Augmented (HA)</string>
+          </property>
+         </widget>
+        </item>
+        <item>
          <widget class="QRadioButton" name="m_whitePlayerCpuRadio">
           <property name="enabled">
            <bool>false</bool>
@@ -67,6 +80,9 @@
            <widget class="QComboBox" name="m_whiteEngineComboBox">
             <property name="enabled">
              <bool>false</bool>
+            </property>
+            <property name="toolTip">
+             <string>Engine for CPU play or advisor engine for Human Augmented (HA) mode</string>
             </property>
             <property name="sizePolicy">
              <sizepolicy hsizetype="MinimumExpanding" vsizetype="Fixed">
@@ -124,6 +140,19 @@
          </widget>
         </item>
         <item>
+         <widget class="QRadioButton" name="m_blackPlayerHaRadio">
+          <property name="enabled">
+           <bool>false</bool>
+          </property>
+          <property name="toolTip">
+           <string>Play yourself with a second engine proposing the top 3 moves and an LLM coach</string>
+          </property>
+          <property name="text">
+           <string>Human Augmented (HA)</string>
+          </property>
+         </widget>
+        </item>
+        <item>
          <widget class="QRadioButton" name="m_blackPlayerCpuRadio">
           <property name="enabled">
            <bool>false</bool>
@@ -155,6 +184,9 @@
            <widget class="QComboBox" name="m_blackEngineComboBox">
             <property name="enabled">
              <bool>false</bool>
+            </property>
+            <property name="toolTip">
+             <string>Engine for CPU play or advisor engine for Human Augmented (HA) mode</string>
             </property>
             <property name="sizePolicy">
              <sizepolicy hsizetype="MinimumExpanding" vsizetype="Fixed">
