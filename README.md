@@ -20,9 +20,9 @@ Stockfish) proposes the top candidate moves and an LLM explains the ideas in rea
   * **Google Gemini API:** Streams commentary via `streamGenerateContent?alt=sse`
     using the `x-goog-api-key` header (key field or `GEMINI_API_KEY` env var),
     with a **Fetch Models** button to list available `generateContent` models.
-    API keys can be created in [Google AI Studio](https://aistudio.google.com/apikey)
-    (note: the free tier may experience slower queueing/rate limits than paid
-    billing or a local/LAN Ollama server).
+    API keys can be created in [Google AI Studio](https://aistudio.google.com/apikey).
+    **Note:** Gemini's free tier is **much slower** due to queueing and rate
+    limits — for responsive live play, use paid billing or a local/LAN Ollama server.
 * **Thinking Mode & Latency Controls:** Switch between **Off** (fastest for live
   play), **Low**, **Medium**, **High**, and **Default** right inside the
   **Tutor (HA)** dock or **Settings**. Displays a live elapsed *Thinking...*
@@ -51,7 +51,8 @@ Stockfish) proposes the top candidate moves and an LLM explains the ideas in rea
      the full time budget), and time limit per move (e.g. `10000 ms`).
    * Choose **Ollama (Local / LAN)** (set URL and click **Fetch Models**) or
      **Google Gemini API** (enter API key or export `GEMINI_API_KEY`, then click
-     **Fetch Models**).
+     **Fetch Models**). Keep in mind that Gemini's free tier is much slower than
+     paid billing or a local/LAN Ollama server.
 4. Open **Game → New...**, select **Human Augmented (HA)** for your side and
    **CPU** for your opponent (unlock the time-control padlock if using split
    clocks such as 5 min vs. 10 sec), and click **OK**.
