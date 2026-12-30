@@ -5,6 +5,13 @@ that adds **Human Augmented (HA)** chess coaching directly inside the desktop GU
 Play against any native UCI/XBoard engine while a second UCI advisor engine (such as
 Stockfish) proposes the top candidate moves and an LLM explains the ideas in real time.
 
+![Cute Chess Tutor — Human Augmented (HA) Mode](docs/images/ha-tutor-screenshot.jpg)
+
+*Human Augmented (HA) mode in action: numbered candidate arrows on the board (#1 green,
+#2 blue, #3 amber), the top-3 engine moves table with one-click **Play** buttons, ECO
+opening detection (`C42 Petrov's defense`), fast LLM coaching (`2.1s`, `TTFT 1.2s`, `0`
+thought tokens with Thinking Mode **Off**), and a follow-up chat box.*
+
 ## Human Augmented (HA) Mode
 
 * **Dedicated Second Advisor Engine:** Runs an independent UCI engine instance
