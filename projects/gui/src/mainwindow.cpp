@@ -25,6 +25,9 @@
 #include <QDockWidget>
 #include <QTreeView>
 #include <QMessageBox>
+#include <QDialog>
+#include <QDialogButtonBox>
+#include <QTextBrowser>
 #include <QFileDialog>
 #include <QInputDialog>
 #include <QClipboard>
@@ -224,6 +227,7 @@ void MainWindow::createActions()
 	m_showNextTabAct->setShortcut(QKeySequence(Qt::ControlModifier | Qt::Key_Tab));
 	#endif
 
+	m_haHelpAct = new QAction(tr("&Human Augmented (HA) Guide..."), this);
 	m_aboutAct = new QAction(tr("&About Cute Chess Tutor..."), this);
 	m_aboutAct->setMenuRole(QAction::AboutRole);
 
@@ -287,6 +291,7 @@ void MainWindow::createActions()
 	connect(m_showGameWallAct, SIGNAL(triggered()),
 		app, SLOT(showGameWall()));
 
+	connect(m_haHelpAct, &QAction::triggered, this, &MainWindow::showHaHelpDialog);
 	connect(m_aboutAct, SIGNAL(triggered()), this, SLOT(showAboutDialog()));
 }
 
@@ -332,6 +337,8 @@ void MainWindow::createMenus()
 		SLOT(onWindowMenuAboutToShow()));
 
 	m_helpMenu = menuBar()->addMenu(tr("&Help"));
+	m_helpMenu->addAction(m_haHelpAct);
+	m_helpMenu->addSeparator();
 	m_helpMenu->addAction(m_aboutAct);
 }
 
@@ -1080,17 +1087,96 @@ void MainWindow::showAboutDialog()
 	html += "<h3>" + QString("Cute Chess Tutor %1")
 		.arg(CuteChessApplication::applicationVersion()) + "</h3>";
 	html += "<p>" + tr("Based on Cute Chess with Human Augmented (HA) coaching.") + "</p>";
+	html += "<p>" + tr("Built on %1").arg(QString::fromLatin1(__DATE__)) + "</p>";
 	html += "<p>" + tr("Using Qt version %1").arg(qVersion()) + "</p>";
 	html += "<p>" + tr("Running on %1/%2").arg(QSysInfo::prettyProductName(), QSysInfo::currentCpuArchitecture()) + "</p>";
-	html += "<p>" + tr("Copyright 2008-2020 "
-			   "Cute Chess authors") + "</p>";
+	html += "<p>" + tr("Copyright 2008-2025 Cute Chess authors") + "<br>"
+		+ tr("Copyright 2026-2027 Cute Chess Tutor contributors") + "</p>";
 	html += "<p>" + tr("This is free software; see the source for copying "
 			   "conditions. There is NO warranty; not even for "
 			   "MERCHANTABILITY or FITNESS FOR A PARTICULAR "
 			   "PURPOSE.") + "</p>";
+	html += "<a href=\"https://github.com/alexngi66/cutechesstutor\">github.com/alexngi66/cutechesstutor</a><br>";
 	html += "<a href=\"http://cutechess.com\">cutechess.com</a><br>";
 
 	QMessageBox::about(this, tr("About Cute Chess Tutor"), html);
+}
+
+void MainWindow::showHaHelpDialog()
+{
+	QDialog dlg(this);
+	dlg.setWindowTitle(tr("Human Augmented (HA) Mode — Quick Guide"));
+	dlg.resize(620, 560);
+	dlg.setMinimumSize(520, 420);
+
+	auto* layout = new QVBoxLayout(&dlg);
+	auto* browser = new QTextBrowser(&dlg);
+	browser->setOpenExternalLinks(true);
+	browser->setReadOnly(true);
+
+	const QString html = tr(
+		"<h2>Human Augmented (HA) Mode</h2>"
+		"<p>HA mode runs a dedicated second UCI advisor engine (typically Stockfish) "
+		"alongside an LLM coach so you can play against a CPU opponent while learning "
+		"from the top 3 proposed moves and real-time commentary.</p>"
+
+		"<h3>1. Configure Engines (Tools &rarr; Settings &rarr; Engines)</h3>"
+		"<ul>"
+		"<li>Add a UCI engine such as <b>Stockfish</b>.</li>"
+		"<li>On a modern CPU, set <b>Threads = 4</b> and <b>Hash = 256</b> MB.</li>"
+		"<li>For a good beginner opponent, check <b>UCI_LimitStrength</b> and set "
+		"<b>UCI_Elo = 1500</b>.</li>"
+		"</ul>"
+
+		"<h3>2. Configure Tutor (Tools &rarr; Settings &rarr; Tutor (HA))</h3>"
+		"<ul>"
+		"<li>Set the Advisor engine <b>Time limit per move</b> to <b>10000 ms</b> "
+		"(10 seconds; set <b>Search depth limit</b> to <b>0 / No limit</b> if you "
+		"want Stockfish to use the full time budget). In timed games, HA automatically "
+		"clamps its search time below your remaining clock.</li>"
+		"<li>Configure the <b>LLM Commentary Backend</b> (Google Gemini API or a "
+		"local/LAN Ollama server):</li>"
+		"<ul>"
+		"<li><b>Temperature:</b> <code>0.7</code></li>"
+		"<li><b>Thinking mode:</b> <b>Off</b> (fastest for live play)</li>"
+		"<li>Click <b>Fetch Models</b> and select your preferred model "
+		"(for example, <b>gemini-4-helium</b>).</li>"
+		"</ul>"
+		"</ul>"
+
+		"<h3>3. Start a Game (Game &rarr; New...)</h3>"
+		"<ul>"
+		"<li><b>White:</b> Select <b>Human Augmented (HA)</b>, choose Stockfish, "
+		"click the <b>Configure</b> icon next to it, and <b>uncheck "
+		"UCI_LimitStrength</b> so the advisor runs at <b>maximum strength</b> "
+		"for the best possible move proposals.</li>"
+		"<li><b>Black:</b> Select <b>CPU</b> with the default settings "
+		"(limited to <b>1500 Elo</b>).</li>"
+		"<li><b>Time Control:</b> Click the Time Control button and <b>unlock</b> "
+		"the padlock so White and Black can use different clocks. Set "
+		"<b>Time per move</b> to <b>5 minutes for White</b> and <b>10 seconds "
+		"for Black</b>, with a <b>Margin of 5000 ms</b>.</li>"
+		"</ul>"
+
+		"<h3>4. Playing &amp; Learning</h3>"
+		"<ul>"
+		"<li>Numbered arrows appear on the board: <b>#1</b> (green), <b>#2</b> (blue), "
+		"and <b>#3</b> (amber).</li>"
+		"<li>Click <b>Play</b> (or double-click a row) in the <b>Tutor (HA)</b> panel "
+		"to execute a proposed move, or drag any piece yourself to play your own idea.</li>"
+		"<li>Use the bottom <b>Chat Box</b> to ask follow-up questions about the position, "
+		"and click <b>Save to PGN</b> to store coach commentary in move comments.</li>"
+		"</ul>"
+	);
+	browser->setHtml(html);
+
+	auto* buttons = new QDialogButtonBox(QDialogButtonBox::Close, &dlg);
+	connect(buttons, &QDialogButtonBox::rejected, &dlg, &QDialog::reject);
+	connect(buttons, &QDialogButtonBox::accepted, &dlg, &QDialog::accept);
+
+	layout->addWidget(browser, 1);
+	layout->addWidget(buttons);
+	dlg.exec();
 }
 
 void MainWindow::lockCurrentGame()

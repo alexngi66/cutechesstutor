@@ -89,6 +89,7 @@ class MainWindow : public QMainWindow
 		void pasteFen();
 		void copyPgn();
 		void showAboutDialog();
+		void showHaHelpDialog();
 		void closeAllGames();
 		void adjudicateDraw();
 		void adjudicateWhiteWin();
@@ -164,6 +165,7 @@ class MainWindow : public QMainWindow
 		QAction* m_showGameWallAct;
 		QAction* m_showPreviousTabAct;
 		QAction* m_showNextTabAct;
+		QAction* m_haHelpAct;
 		QAction* m_aboutAct;
 		QAction* m_showSettingsAct;
 

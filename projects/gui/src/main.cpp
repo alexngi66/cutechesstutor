@@ -58,12 +58,14 @@ int main(int argc, char* argv[])
 		if (arguments.first() == QLatin1String("-v") ||
 			arguments.first() == QLatin1String("--version"))
 		{
-			out << "Cute Chess " << CUTECHESS_VERSION << '\n';
+			out << "Cute Chess Tutor " << CUTECHESS_VERSION << '\n';
+			out << "Built on " << __DATE__ << '\n';
 			out << "Using Qt version " << qVersion() << '\n';
 			out << "Running on " << QSysInfo::prettyProductName();
 			out << "/" << QSysInfo::currentCpuArchitecture() << '\n' << '\n';
-			out << "Copyright (C) 2008-2020 Ilari Pihlajisto, Arto Jonsson ";
-			out << "and contributors" << '\n';
+			out << "Copyright (C) 2008-2025 Ilari Pihlajisto, Arto Jonsson "
+			    << "and Cute Chess contributors" << '\n';
+			out << "Copyright (C) 2026-2027 Cute Chess Tutor contributors" << '\n';
 			out << "This is free software; see the source for copying ";
 			out << "conditions.  There is NO" << '\n' << "warranty; not even for ";
 			out << "MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.";
