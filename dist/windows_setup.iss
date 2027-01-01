@@ -3,9 +3,9 @@
 
 ;#define MinGW
 #define MSVC
-#define MyAppName "Cute Chess"
+#define MyAppName "Cute Chess Tutor"
 ;#define MyAppVersion "1.2.0"
-#define MyAppExeName "cutechess.exe"
+#define MyAppExeName "cutechesstutor.exe"
 ;#define MinGWLibPath "C:\QtSDK\mingw\bin"
 ;#define MSVCPath "C:\Program Files\Microsoft Visual Studio\2022\Enterprise"
 ;#define QtLibPath "C:\Qt\5.7\msvc2015_64"
@@ -15,20 +15,20 @@
 ; NOTE: The value of AppId uniquely identifies this application.
 ; Do not use the same AppId value in installers for other applications.
 ; (To generate a new GUID, click Tools | Generate GUID inside the IDE.)
-AppId={{7E0A39B7-4347-4A27-86CF-20E521C86E7C}
+AppId={{A6C4B91E-8E2B-4E91-9D3E-4C12F9A37C21}
 AppName={#MyAppName}
 AppVersion={#MyAppVersion}
 ;AppVerName={#MyAppName} {#MyAppVersion}
-AppPublisher=Cute Chess authors
-AppPublisherURL=https://github.com/cutechess/cutechess
-AppSupportURL=https://github.com/cutechess/cutechess
-AppUpdatesURL=https://github.com/cutechess/cutechess
+AppPublisher=Cute Chess Tutor
+AppPublisherURL=https://github.com/alexngi66/cutechesstutor
+AppSupportURL=https://github.com/alexngi66/cutechesstutor
+AppUpdatesURL=https://github.com/alexngi66/cutechesstutor
 DefaultDirName={autopf}\{#MyAppName}
 DisableProgramGroupPage=yes
 PrivilegesRequiredOverridesAllowed=dialog
 AllowNoIcons=yes
 OutputDir=.
-OutputBaseFilename=cutechess-{#MyAppVersion}-win64
+OutputBaseFilename=cutechesstutor-{#MyAppVersion}-win64
 SolidCompression=yes
 WizardStyle=modern
 
@@ -39,7 +39,7 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
 [Files]
-Source: "{#CuteChessPath}\build\Release\cutechess.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#CuteChessPath}\build\Release\cutechesstutor.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#CuteChessPath}\build\Release\cutechess-cli.exe"; DestDir: "{app}"; Flags: ignoreversion
 ;Source: "{#CuteChessPath}\translations\cutechess_zh_CN.qm"; DestDir: "{app}\translations"; Flags: ignoreversion
 #ifdef MinGW
@@ -51,15 +51,19 @@ Source: "{#CuteChessPath}\build\Release\cutechess-cli.exe"; DestDir: "{app}"; Fl
 #endif
 Source: "{#QtLibPath}\bin\Qt6Core.dll"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#QtLibPath}\bin\Qt6Gui.dll"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#QtLibPath}\bin\Qt6Network.dll"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#QtLibPath}\bin\Qt6Svg.dll"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#QtLibPath}\bin\Qt6PrintSupport.dll"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#QtLibPath}\bin\Qt6Widgets.dll"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#QtLibPath}\bin\Qt6Concurrent.dll"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#QtLibPath}\plugins\platforms\qwindows.dll"; DestDir: "{app}\platforms"; Flags: ignoreversion
 Source: "{#QtLibPath}\plugins\styles\qmodernwindowsstyle.dll"; DestDir: "{app}\styles"; Flags: ignoreversion
-Source: "{#QtLibPath}\plugins\iconengines\qsvgicon.dll"; DestDir: "{app}\plugins\iconengines"; Flags: ignoreversion
-Source: "{#QtLibPath}\plugins\imageformats\qsvg.dll"; DestDir: "{app}\plugins\imageformats"; Flags: ignoreversion
+Source: "{#QtLibPath}\plugins\iconengines\qsvgicon.dll"; DestDir: "{app}\iconengines"; Flags: ignoreversion
+Source: "{#QtLibPath}\plugins\imageformats\qsvg.dll"; DestDir: "{app}\imageformats"; Flags: ignoreversion
+Source: "{#QtLibPath}\plugins\tls\qschannelbackend.dll"; DestDir: "{app}\tls"; Flags: ignoreversion
+Source: "{#QtLibPath}\plugins\tls\qcertonlybackend.dll"; DestDir: "{app}\tls"; Flags: ignoreversion
 Source: "{#CuteChessPath}\COPYING"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#CuteChessPath}\README.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#CuteChessPath}\docs\cutechess-cli.6.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#CuteChessPath}\docs\cutechess-cli.6.html"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#CuteChessPath}\docs\cutechess-engines.json.5.txt"; DestDir: "{app}"; Flags: ignoreversion

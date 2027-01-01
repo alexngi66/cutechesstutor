@@ -90,6 +90,18 @@ Run these commands:
     cmake --build build -j4
     ctest --test-dir build --output-on-failure
 
+#### Windows
+
+Every push to `master` (or manual run of the **build cutechesstutor** workflow)
+produces a downloadable `cutechesstutor-win64` portable artifact on GitHub Actions
+with `Qt6Network.dll` and Schannel TLS bundled via `windeployqt`.
+
+To build locally on Windows (Visual Studio 2022 x64 Developer Command Prompt):
+
+    cmake -S . -B build
+    cmake --build build --config Release
+    windeployqt --release --no-translations build\Release\cutechesstutor.exe
+
 Documentation is available as plain-text, HTML and Unix manual pages in the
 `docs/` directory.
 

@@ -7,5 +7,5 @@ if [ "$1" == "cli" ]; then
     shift
     exec cutechess-cli "$@"
 else
-    exec cutechess "$@"
+    exec cutechesstutor "$@"
 fi

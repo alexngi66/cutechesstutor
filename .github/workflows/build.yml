@@ -1,9 +1,10 @@
-name: build cutechess
+name: build cutechesstutor
 on:
   push:
     branches: [master]
   pull_request:
     branches: [master]
+  workflow_dispatch:
 
 permissions: {}
 
@@ -66,4 +67,26 @@ jobs:
         shell: cmd
         run: |
           call "C:/Program Files/Microsoft Visual Studio/2022/Enterprise/VC/Auxiliary/Build/vcvars64.bat"
-          ctest --test-dir build
+          set PATH=%QT_ROOT_DIR%\bin;%PATH%
+          ctest --test-dir build -C release --output-on-failure
+
+      - name: package windows portable bundle
+        if: matrix.os == 'windows-2022'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist-win64 | Out-Null
+          Copy-Item build\Release\cutechesstutor.exe dist-win64\
+          Copy-Item build\Release\cutechess-cli.exe dist-win64\
+          Copy-Item COPYING dist-win64\
+          Copy-Item README.md dist-win64\
+          & "$env:QT_ROOT_DIR\bin\windeployqt.exe" --release --no-translations dist-win64\cutechesstutor.exe
+          $redist = "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Redist\MSVC\v143\vc_redist.x64.exe"
+          if (Test-Path $redist) { Copy-Item $redist dist-win64\ }
+
+      - name: upload windows artifact
+        if: matrix.os == 'windows-2022'
+        uses: actions/upload-artifact@v4
+        with:
+          name: cutechesstutor-win64
+          path: dist-win64/
+          retention-days: 14
