@@ -97,17 +97,20 @@ struct TutorSettings
 	int moveTimeMs = 1500;
 	int advisorThreads = 2;
 
-	QString llmProvider = QStringLiteral("ollama"); // "ollama" or "gemini"
+	QString llmProvider = QStringLiteral("ollama"); // "ollama", "gemini", or "claude"
 	QString ollamaUrl = QStringLiteral("http://localhost:11434");
 	QString ollamaModel = QStringLiteral("llama3.1:8b");
 	QString geminiApiKey;
 	QString geminiModel = QStringLiteral("gemini-2.5-flash");
+	QString claudeApiKey;
+	QString claudeModel = QStringLiteral("claude-sonnet-4-5");
 	QString thinkingMode = QStringLiteral("off"); // "off", "low", "medium", "high", "default"
 	double temperature = 0.4;
 
 	bool autoAnalyze = true;
 	bool showHintArrows = true;
 	QString skillLevel = QStringLiteral("Intermediate");
+	QString customSystemPrompt; // Empty means use built-in default for skillLevel
 
 	static TutorSettings load()
 	{
@@ -121,12 +124,16 @@ struct TutorSettings
 		ts.advisorThreads = qBound(1, s.value(QStringLiteral("advisor_threads"), ts.advisorThreads).toInt(), 16);
 
 		ts.llmProvider = s.value(QStringLiteral("llm_provider"), ts.llmProvider).toString();
-		if (ts.llmProvider != QLatin1String("ollama") && ts.llmProvider != QLatin1String("gemini"))
+		if (ts.llmProvider != QLatin1String("ollama")
+		&&  ts.llmProvider != QLatin1String("gemini")
+		&&  ts.llmProvider != QLatin1String("claude"))
 			ts.llmProvider = QStringLiteral("ollama");
 		ts.ollamaUrl = s.value(QStringLiteral("ollama_url"), ts.ollamaUrl).toString().trimmed();
 		ts.ollamaModel = s.value(QStringLiteral("ollama_model"), ts.ollamaModel).toString().trimmed();
 		ts.geminiApiKey = s.value(QStringLiteral("gemini_api_key"), ts.geminiApiKey).toString().trimmed();
 		ts.geminiModel = s.value(QStringLiteral("gemini_model"), ts.geminiModel).toString().trimmed();
+		ts.claudeApiKey = s.value(QStringLiteral("claude_api_key"), ts.claudeApiKey).toString().trimmed();
+		ts.claudeModel = s.value(QStringLiteral("claude_model"), ts.claudeModel).toString().trimmed();
 		ts.thinkingMode = s.value(QStringLiteral("thinking_mode"), ts.thinkingMode).toString().trimmed().toLower();
 		if (ts.thinkingMode != QLatin1String("off")
 		&&  ts.thinkingMode != QLatin1String("low")
@@ -139,6 +146,7 @@ struct TutorSettings
 		ts.autoAnalyze = s.value(QStringLiteral("auto_analyze"), ts.autoAnalyze).toBool();
 		ts.showHintArrows = s.value(QStringLiteral("show_hint_arrows"), ts.showHintArrows).toBool();
 		ts.skillLevel = s.value(QStringLiteral("skill_level"), ts.skillLevel).toString();
+		ts.customSystemPrompt = s.value(QStringLiteral("custom_system_prompt")).toString();
 		s.endGroup();
 		return ts;
 	}
@@ -158,12 +166,15 @@ struct TutorSettings
 		s.setValue(QStringLiteral("ollama_model"), ollamaModel.trimmed());
 		s.setValue(QStringLiteral("gemini_api_key"), geminiApiKey.trimmed());
 		s.setValue(QStringLiteral("gemini_model"), geminiModel.trimmed());
+		s.setValue(QStringLiteral("claude_api_key"), claudeApiKey.trimmed());
+		s.setValue(QStringLiteral("claude_model"), claudeModel.trimmed());
 		s.setValue(QStringLiteral("thinking_mode"), thinkingMode);
 		s.setValue(QStringLiteral("temperature"), temperature);
 
 		s.setValue(QStringLiteral("auto_analyze"), autoAnalyze);
 		s.setValue(QStringLiteral("show_hint_arrows"), showHintArrows);
 		s.setValue(QStringLiteral("skill_level"), skillLevel);
+		s.setValue(QStringLiteral("custom_system_prompt"), customSystemPrompt.trimmed());
 		s.endGroup();
 	}
 };

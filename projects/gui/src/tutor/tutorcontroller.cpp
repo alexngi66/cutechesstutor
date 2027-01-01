@@ -46,6 +46,15 @@ QColor rankArrowColor(int rank)
 	}
 }
 
+QString formatProviderLabel(const TutorSettings& ts)
+{
+	if (ts.llmProvider == QLatin1String("gemini"))
+		return TutorController::tr("Coach (Gemini · %1)").arg(ts.geminiModel);
+	if (ts.llmProvider == QLatin1String("claude"))
+		return TutorController::tr("Coach (Claude · %1)").arg(ts.claudeModel);
+	return TutorController::tr("Coach (Ollama · %1)").arg(ts.ollamaModel);
+}
+
 } // anonymous namespace
 
 TutorController::TutorController(TutorWidget* widget, QObject* parent)
@@ -777,7 +786,7 @@ void TutorController::startCommentaryForCandidates(const QList<TutorCandidate>& 
 	m_conversation.clear();
 	m_conversation.append({
 		QStringLiteral("system"),
-		TutorPromptBuilder::buildSystemPrompt(ts.skillLevel)
+		TutorPromptBuilder::buildSystemPrompt(ts.skillLevel, ts.customSystemPrompt)
 	});
 	m_conversation.append({
 		QStringLiteral("user"),
@@ -789,9 +798,7 @@ void TutorController::startCommentaryForCandidates(const QList<TutorCandidate>& 
 			candidates)
 	});
 
-	const QString providerLabel = (ts.llmProvider == QLatin1String("gemini"))
-		? tr("Coach (Gemini · %1)").arg(ts.geminiModel)
-		: tr("Coach (Ollama · %1)").arg(ts.ollamaModel);
+	const QString providerLabel = formatProviderLabel(ts);
 
 	m_widget->setStreaming(true);
 	m_widget->setPendingPlaceholder(pendingPlaceholderForMode(ts.thinkingMode));
@@ -822,7 +829,7 @@ void TutorController::onChatQuestionSubmitted(const QString& question)
 			: QString();
 		m_conversation.append({
 			QStringLiteral("system"),
-			TutorPromptBuilder::buildSystemPrompt(ts.skillLevel)
+			TutorPromptBuilder::buildSystemPrompt(ts.skillLevel, ts.customSystemPrompt)
 		});
 		if (!m_candidates.isEmpty())
 		{
@@ -857,9 +864,7 @@ void TutorController::onChatQuestionSubmitted(const QString& question)
 	m_widget->appendUserMessage(question);
 	m_conversation.append({ QStringLiteral("user"), question });
 
-	const QString providerLabel = (ts.llmProvider == QLatin1String("gemini"))
-		? tr("Coach (Gemini · %1)").arg(ts.geminiModel)
-		: tr("Coach (Ollama · %1)").arg(ts.ollamaModel);
+	const QString providerLabel = formatProviderLabel(ts);
 
 	m_widget->setStreaming(true);
 	m_widget->setPendingPlaceholder(pendingPlaceholderForMode(ts.thinkingMode));

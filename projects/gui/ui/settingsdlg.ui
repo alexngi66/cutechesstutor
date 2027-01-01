@@ -407,9 +407,31 @@
       <attribute name="title">
        <string>Tutor (HA)</string>
       </attribute>
-      <layout class="QVBoxLayout" name="tutorTabLayout">
+      <layout class="QVBoxLayout" name="tutorTabOuterLayout">
+       <property name="leftMargin">
+        <number>0</number>
+       </property>
+       <property name="topMargin">
+        <number>0</number>
+       </property>
+       <property name="rightMargin">
+        <number>0</number>
+       </property>
+       <property name="bottomMargin">
+        <number>0</number>
+       </property>
        <item>
-        <widget class="QGroupBox" name="m_tutorEngineGroup">
+        <widget class="QScrollArea" name="m_tutorScrollArea">
+         <property name="frameShape">
+          <enum>QFrame::NoFrame</enum>
+         </property>
+         <property name="widgetResizable">
+          <bool>true</bool>
+         </property>
+         <widget class="QWidget" name="m_tutorScrollContent">
+          <layout class="QVBoxLayout" name="tutorTabLayout">
+           <item>
+            <widget class="QGroupBox" name="m_tutorEngineGroup">
          <property name="title">
           <string>Advisor Engine (Second UCI Instance)</string>
          </property>
@@ -722,6 +744,82 @@
             </layout>
            </widget>
           </item>
+          <item>
+           <widget class="QWidget" name="m_claudeContainer" native="true">
+            <layout class="QFormLayout" name="claudeForm">
+             <property name="leftMargin">
+              <number>0</number>
+             </property>
+             <property name="topMargin">
+              <number>0</number>
+             </property>
+             <property name="rightMargin">
+              <number>0</number>
+             </property>
+             <property name="bottomMargin">
+              <number>0</number>
+             </property>
+             <item row="0" column="0">
+              <widget class="QLabel" name="m_claudeKeyLabel">
+               <property name="text">
+                <string>Claude API key:</string>
+               </property>
+              </widget>
+             </item>
+             <item row="0" column="1">
+              <widget class="QLineEdit" name="m_claudeKeyEdit">
+               <property name="echoMode">
+                <enum>QLineEdit::Password</enum>
+               </property>
+               <property name="placeholderText">
+                <string>Leave blank to use ANTHROPIC_API_KEY env var</string>
+               </property>
+              </widget>
+             </item>
+             <item row="1" column="0">
+              <widget class="QLabel" name="m_claudeModelLabel">
+               <property name="text">
+                <string>Claude model:</string>
+               </property>
+              </widget>
+             </item>
+             <item row="1" column="1">
+              <layout class="QHBoxLayout" name="claudeModelLayout">
+               <item>
+                <widget class="QComboBox" name="m_claudeModelCombo">
+                 <property name="editable">
+                  <bool>true</bool>
+                 </property>
+                 <property name="sizePolicy">
+                  <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
+                   <horstretch>0</horstretch>
+                   <verstretch>0</verstretch>
+                  </sizepolicy>
+                 </property>
+                </widget>
+               </item>
+               <item>
+                <widget class="QPushButton" name="m_fetchClaudeModelsBtn">
+                 <property name="text">
+                  <string>Fetch Models</string>
+                 </property>
+                </widget>
+               </item>
+              </layout>
+             </item>
+             <item row="2" column="1">
+              <widget class="QLabel" name="m_claudeStatusLabel">
+               <property name="text">
+                <string/>
+               </property>
+               <property name="wordWrap">
+                <bool>true</bool>
+               </property>
+              </widget>
+             </item>
+            </layout>
+           </widget>
+          </item>
          </layout>
         </widget>
        </item>
@@ -730,36 +828,91 @@
          <property name="title">
           <string>Coaching Preferences</string>
          </property>
-         <layout class="QFormLayout" name="tutorCoachingForm">
-          <item row="0" column="0">
-           <widget class="QCheckBox" name="m_tutorAutoAnalyzeCheck">
-            <property name="text">
-             <string>Automatically analyze on HA turn</string>
+         <layout class="QVBoxLayout" name="tutorCoachingLayout">
+          <item>
+           <layout class="QFormLayout" name="tutorCoachingForm">
+            <item row="0" column="0">
+             <widget class="QCheckBox" name="m_tutorAutoAnalyzeCheck">
+              <property name="text">
+               <string>Automatically analyze on HA turn</string>
+              </property>
+              <property name="checked">
+               <bool>true</bool>
+              </property>
+             </widget>
+            </item>
+            <item row="1" column="0">
+             <widget class="QCheckBox" name="m_tutorShowArrowsCheck">
+              <property name="text">
+               <string>Show candidate move arrows on board</string>
+              </property>
+              <property name="checked">
+               <bool>true</bool>
+              </property>
+             </widget>
+            </item>
+            <item row="2" column="0">
+             <widget class="QLabel" name="m_tutorSkillLabel">
+              <property name="text">
+               <string>Explanation level:</string>
+              </property>
+             </widget>
+            </item>
+            <item row="2" column="1">
+             <widget class="QComboBox" name="m_tutorSkillCombo"/>
+            </item>
+           </layout>
+          </item>
+          <item>
+           <layout class="QHBoxLayout" name="tutorPromptHeaderLayout">
+            <item>
+             <widget class="QLabel" name="m_tutorPromptLabel">
+              <property name="text">
+               <string>Coach prompt (system instructions):</string>
+              </property>
+             </widget>
+            </item>
+            <item>
+             <spacer name="tutorPromptHeaderSpacer">
+              <property name="orientation">
+               <enum>Qt::Horizontal</enum>
+              </property>
+              <property name="sizeHint" stdset="0">
+               <size>
+                <width>20</width>
+                <height>0</height>
+               </size>
+              </property>
+             </spacer>
+            </item>
+            <item>
+             <widget class="QPushButton" name="m_tutorRestorePromptBtn">
+              <property name="text">
+               <string>Restore Default</string>
+              </property>
+             </widget>
+            </item>
+           </layout>
+          </item>
+          <item>
+           <widget class="QPlainTextEdit" name="m_tutorPromptEdit">
+            <property name="minimumSize">
+             <size>
+              <width>0</width>
+              <height>120</height>
+             </size>
             </property>
-            <property name="checked">
+           </widget>
+          </item>
+          <item>
+           <widget class="QLabel" name="m_tutorPromptHintLabel">
+            <property name="text">
+             <string>Position FEN, move history, ECO opening, and Stockfish's top candidates are always added automatically. Edit this prompt to customize language, detail level, or chess history focus.</string>
+            </property>
+            <property name="wordWrap">
              <bool>true</bool>
             </property>
            </widget>
-          </item>
-          <item row="1" column="0">
-           <widget class="QCheckBox" name="m_tutorShowArrowsCheck">
-            <property name="text">
-             <string>Show candidate move arrows on board</string>
-            </property>
-            <property name="checked">
-             <bool>true</bool>
-            </property>
-           </widget>
-          </item>
-          <item row="2" column="0">
-           <widget class="QLabel" name="m_tutorSkillLabel">
-            <property name="text">
-             <string>Explanation level:</string>
-            </property>
-           </widget>
-          </item>
-          <item row="2" column="1">
-           <widget class="QComboBox" name="m_tutorSkillCombo"/>
           </item>
          </layout>
         </widget>
@@ -776,6 +929,10 @@
           </size>
          </property>
         </spacer>
+       </item>
+          </layout>
+         </widget>
+        </widget>
        </item>
       </layout>
      </widget>

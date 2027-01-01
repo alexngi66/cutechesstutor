@@ -55,6 +55,9 @@ class LlmClient : public QObject
 		/*! Queries Gemini's /v1beta/models endpoint to list generateContent models. */
 		void fetchGeminiModels(const QString& apiKey);
 
+		/*! Queries Anthropic's /v1/models endpoint to list available Claude models. */
+		void fetchClaudeModels(const QString& apiKey);
+
 		/*! Returns timing and token usage metrics for the most recent chat request. */
 		LlmUsageStats lastUsageStats() const;
 
@@ -67,6 +70,10 @@ class LlmClient : public QObject
 							 double temperature,
 							 const QString& model = QString(),
 							 const QString& thinkingMode = QStringLiteral("default"));
+		static QByteArray buildClaudeRequestBody(const QString& model,
+							 const QList<LlmMessage>& messages,
+							 double temperature,
+							 const QString& thinkingMode = QStringLiteral("default"));
 		static QString parseOllamaChunkLine(const QByteArray& line,
 						    bool* done = nullptr,
 						    bool* isThinking = nullptr,
@@ -74,7 +81,11 @@ class LlmClient : public QObject
 		static QString parseGeminiSseData(const QByteArray& data,
 						  bool* isThinking = nullptr,
 						  LlmUsageStats* usageOut = nullptr);
+		static QString parseClaudeSseData(const QByteArray& data,
+						  bool* isThinking = nullptr,
+						  LlmUsageStats* usageOut = nullptr);
 		static QStringList parseGeminiModelsResponse(const QByteArray& body);
+		static QStringList parseClaudeModelsResponse(const QByteArray& body);
 
 	signals:
 		void chunkReceived(int requestId, const QString& deltaText);
@@ -83,6 +94,7 @@ class LlmClient : public QObject
 		void errorOccurred(int requestId, const QString& errorMessage);
 		void ollamaModelsFetched(const QStringList& models, const QString& errorMessage);
 		void geminiModelsFetched(const QStringList& models, const QString& errorMessage);
+		void claudeModelsFetched(const QStringList& models, const QString& errorMessage);
 		void debugMessage(const QString& line);
 
 	private slots:
@@ -90,6 +102,7 @@ class LlmClient : public QObject
 		void onChatFinished();
 		void onModelsFinished();
 		void onGeminiModelsFinished();
+		void onClaudeModelsFinished();
 
 	private:
 		void processStreamBuffer(bool flushAll);
@@ -100,6 +113,7 @@ class LlmClient : public QObject
 		QNetworkReply* m_activeReply;
 		QNetworkReply* m_modelsReply;
 		QNetworkReply* m_geminiModelsReply;
+		QNetworkReply* m_claudeModelsReply;
 		QString m_activeProvider;
 		int m_nextRequestId;
 		int m_activeRequestId;

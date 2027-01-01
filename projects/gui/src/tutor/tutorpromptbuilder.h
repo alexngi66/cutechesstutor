@@ -37,7 +37,8 @@ class TutorPromptBuilder
 		static QString formatPgnMoves(const QVector<PgnGame::MoveData>& history,
 					      int maxPlies = 40);
 
-		static QString buildSystemPrompt(const QString& skillLevel);
+		static QString buildSystemPrompt(const QString& skillLevel,
+						 const QString& customPrompt = QString());
 		static QString buildInitialUserPrompt(const QString& fen,
 						      Chess::Side sideToMove,
 						      const QVector<PgnGame::MoveData>& history,

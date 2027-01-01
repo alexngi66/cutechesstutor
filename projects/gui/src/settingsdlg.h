@@ -54,6 +54,9 @@ class SettingsDialog : public QDialog
 		void onOllamaModelsFetched(const QStringList& models, const QString& errorMessage);
 		void fetchGeminiModels();
 		void onGeminiModelsFetched(const QStringList& models, const QString& errorMessage);
+		void fetchClaudeModels();
+		void onClaudeModelsFetched(const QStringList& models, const QString& errorMessage);
+		void restoreDefaultTutorPrompt();
 
 	private:
 		void readSettings();
@@ -61,6 +64,7 @@ class SettingsDialog : public QDialog
 
 		LlmClient* m_llmClient;
 		bool m_loadingTutorSettings;
+		QString m_lastTutorSkillLevel;
 		Ui::SettingsDialog* ui;
 };
 

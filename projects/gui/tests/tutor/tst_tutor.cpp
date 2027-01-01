@@ -41,6 +41,7 @@ class tst_Tutor : public QObject
 		void promptBuilderEcoAndFormat();
 		void llmOllamaBodyAndChunk();
 		void llmGeminiBodyAndSse();
+		void llmClaudeBodySseAndModels();
 		void clampAdvisorMoveTime();
 };
 
@@ -154,6 +155,13 @@ void tst_Tutor::promptBuilderEcoAndFormat()
 	QVERIFY(prompt.contains(QStringLiteral("+0.30")));
 	QVERIFY(prompt.contains(QStringLiteral("1. e4 c5")));
 	QVERIFY(prompt.contains(QStringLiteral("Sicilian"), Qt::CaseInsensitive));
+
+	const QString defaultBeginner = TutorPromptBuilder::buildSystemPrompt(QStringLiteral("Beginner"));
+	QVERIFY(defaultBeginner.contains(QStringLiteral("beginner"), Qt::CaseInsensitive));
+	QVERIFY(defaultBeginner.contains(QStringLiteral("Respond in English")));
+
+	const QString customPrompt = QStringLiteral("Respond in French with chess history.");
+	QCOMPARE(TutorPromptBuilder::buildSystemPrompt(QStringLiteral("Beginner"), customPrompt), customPrompt);
 }
 
 void tst_Tutor::llmOllamaBodyAndChunk()
@@ -308,6 +316,69 @@ void tst_Tutor::llmGeminiBodyAndSse()
 		"]}");
 	const QStringList parsedModels = LlmClient::parseGeminiModelsResponse(modelsJson);
 	QCOMPARE(parsedModels, (QStringList() << QStringLiteral("gemini-2.5-flash") << QStringLiteral("gemini-2.5-pro")));
+}
+
+void tst_Tutor::llmClaudeBodySseAndModels()
+{
+	QList<LlmMessage> msgs = {
+		{ QStringLiteral("system"), QStringLiteral("Coach rules") },
+		{ QStringLiteral("user"), QStringLiteral("Why Nf3?") },
+		{ QStringLiteral("assistant"), QStringLiteral("Develops a piece.") },
+		{ QStringLiteral("user"), QStringLiteral("And d4?") }
+	};
+
+	// Off mode: includes clamped temperature, omits thinking.
+	const QJsonObject offObj = QJsonDocument::fromJson(
+		LlmClient::buildClaudeRequestBody(QStringLiteral("claude-sonnet-4-5"), msgs, 1.4, QStringLiteral("off"))).object();
+	QCOMPARE(offObj.value(QStringLiteral("model")).toString(), QStringLiteral("claude-sonnet-4-5"));
+	QCOMPARE(offObj.value(QStringLiteral("system")).toString(), QStringLiteral("Coach rules"));
+	QCOMPARE(offObj.value(QStringLiteral("max_tokens")).toInt(), 1024);
+	QCOMPARE(offObj.value(QStringLiteral("temperature")).toDouble(), 1.0);
+	QVERIFY(!offObj.contains(QStringLiteral("thinking")));
+	QCOMPARE(offObj.value(QStringLiteral("messages")).toArray().size(), 3);
+
+	// Low thinking: enables thinking with budget 1024, max_tokens > budget, omits temperature.
+	const QJsonObject lowObj = QJsonDocument::fromJson(
+		LlmClient::buildClaudeRequestBody(QStringLiteral("claude-sonnet-4-5"), msgs, 0.7, QStringLiteral("low"))).object();
+	QCOMPARE(lowObj.value(QStringLiteral("thinking")).toObject().value(QStringLiteral("type")).toString(), QStringLiteral("enabled"));
+	QCOMPARE(lowObj.value(QStringLiteral("thinking")).toObject().value(QStringLiteral("budget_tokens")).toInt(), 1024);
+	QVERIFY(lowObj.value(QStringLiteral("max_tokens")).toInt() > 1024);
+	QVERIFY(!lowObj.contains(QStringLiteral("temperature")));
+
+	// Medium thinking: budget 4096.
+	const QJsonObject medObj = QJsonDocument::fromJson(
+		LlmClient::buildClaudeRequestBody(QStringLiteral("claude-sonnet-4-5"), msgs, 0.7, QStringLiteral("medium"))).object();
+	QCOMPARE(medObj.value(QStringLiteral("thinking")).toObject().value(QStringLiteral("budget_tokens")).toInt(), 4096);
+
+	// SSE parsing: message_start, thinking_delta, text_delta, message_delta.
+	bool isThinking = false;
+	LlmUsageStats usage;
+	QVERIFY(LlmClient::parseClaudeSseData(
+		QByteArrayLiteral("{\"type\":\"message_start\",\"message\":{\"usage\":{\"input_tokens\":180}}}"),
+		&isThinking, &usage).isEmpty());
+	QCOMPARE(usage.promptTokens, 180);
+
+	QVERIFY(LlmClient::parseClaudeSseData(
+		QByteArrayLiteral("{\"type\":\"content_block_delta\",\"delta\":{\"type\":\"thinking_delta\",\"thinking\":\"Checking fork...\"}}"),
+		&isThinking, &usage).isEmpty());
+	QVERIFY(isThinking);
+
+	const QString text = LlmClient::parseClaudeSseData(
+		QByteArrayLiteral("{\"type\":\"content_block_delta\",\"delta\":{\"type\":\"text_delta\",\"text\":\"Strong move.\"}}"),
+		&isThinking, &usage);
+	QCOMPARE(text, QStringLiteral("Strong move."));
+	QVERIFY(!isThinking);
+
+	QVERIFY(LlmClient::parseClaudeSseData(
+		QByteArrayLiteral("{\"type\":\"message_delta\",\"usage\":{\"output_tokens\":95}}"),
+		&isThinking, &usage).isEmpty());
+	QCOMPARE(usage.outputTokens, 95);
+
+	// Models endpoint parsing: deduplicated and sorted.
+	const QByteArray modelsJson = QByteArrayLiteral(
+		"{\"data\":[{\"id\":\"claude-sonnet-4-5\"},{\"id\":\"claude-haiku-4-5\"},{\"id\":\"claude-sonnet-4-5\"}]}");
+	QCOMPARE(LlmClient::parseClaudeModelsResponse(modelsJson),
+		 (QStringList() << QStringLiteral("claude-haiku-4-5") << QStringLiteral("claude-sonnet-4-5")));
 }
 
 void tst_Tutor::clampAdvisorMoveTime()

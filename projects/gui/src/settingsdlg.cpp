@@ -25,6 +25,7 @@
 #include <enginemanager.h>
 #include "cutechessapp.h"
 #include "tutor/llmclient.h"
+#include "tutor/tutorpromptbuilder.h"
 #include "tutor/tutortypes.h"
 
 SettingsDialog::SettingsDialog(QWidget* parent)
@@ -38,10 +39,15 @@ SettingsDialog::SettingsDialog(QWidget* parent)
 
 	ui->m_tutorProviderCombo->addItem(tr("Ollama (Local / LAN)"), QStringLiteral("ollama"));
 	ui->m_tutorProviderCombo->addItem(tr("Google Gemini API"), QStringLiteral("gemini"));
+	ui->m_tutorProviderCombo->addItem(tr("Anthropic Claude API"), QStringLiteral("claude"));
 	ui->m_geminiModelCombo->addItems(QStringList()
 		<< QStringLiteral("gemini-2.5-flash")
 		<< QStringLiteral("gemini-2.5-pro")
 		<< QStringLiteral("gemini-2.0-flash"));
+	ui->m_claudeModelCombo->addItems(QStringList()
+		<< QStringLiteral("claude-haiku-4-5")
+		<< QStringLiteral("claude-sonnet-4-5")
+		<< QStringLiteral("claude-opus-4-5"));
 	ui->m_tutorSkillCombo->addItems(QStringList()
 		<< QStringLiteral("Beginner")
 		<< QStringLiteral("Intermediate")
@@ -159,6 +165,10 @@ SettingsDialog::SettingsDialog(QWidget* parent)
 		this, &SettingsDialog::fetchGeminiModels);
 	connect(m_llmClient, &LlmClient::geminiModelsFetched,
 		this, &SettingsDialog::onGeminiModelsFetched);
+	connect(ui->m_fetchClaudeModelsBtn, &QPushButton::clicked,
+		this, &SettingsDialog::fetchClaudeModels);
+	connect(m_llmClient, &LlmClient::claudeModelsFetched,
+		this, &SettingsDialog::onClaudeModelsFetched);
 
 	connect(ui->m_tutorProviderCombo, qOverload<int>(&QComboBox::currentIndexChanged),
 		this, [this]() {
@@ -187,12 +197,35 @@ SettingsDialog::SettingsDialog(QWidget* parent)
 		this, [this]() { saveTutorSettings(); });
 	connect(ui->m_geminiModelCombo, &QComboBox::currentTextChanged,
 		this, [this]() { saveTutorSettings(); });
+	connect(ui->m_claudeKeyEdit, &QLineEdit::textChanged,
+		this, [this]() { saveTutorSettings(); });
+	connect(ui->m_claudeModelCombo, &QComboBox::currentTextChanged,
+		this, [this]() { saveTutorSettings(); });
 	connect(ui->m_tutorAutoAnalyzeCheck, &QCheckBox::toggled,
 		this, [this]() { saveTutorSettings(); });
 	connect(ui->m_tutorShowArrowsCheck, &QCheckBox::toggled,
 		this, [this]() { saveTutorSettings(); });
 	connect(ui->m_tutorSkillCombo, &QComboBox::currentTextChanged,
+		this, [this](const QString& newLevel) {
+			if (!m_loadingTutorSettings)
+			{
+				const QString currentText = ui->m_tutorPromptEdit->toPlainText().trimmed();
+				const QString prevDefault = TutorPromptBuilder::buildSystemPrompt(m_lastTutorSkillLevel).trimmed();
+				if (currentText.isEmpty() || currentText == prevDefault)
+				{
+					const bool prev = m_loadingTutorSettings;
+					m_loadingTutorSettings = true;
+					ui->m_tutorPromptEdit->setPlainText(TutorPromptBuilder::buildSystemPrompt(newLevel));
+					m_loadingTutorSettings = prev;
+				}
+				m_lastTutorSkillLevel = newLevel;
+			}
+			saveTutorSettings();
+		});
+	connect(ui->m_tutorPromptEdit, &QPlainTextEdit::textChanged,
 		this, [this]() { saveTutorSettings(); });
+	connect(ui->m_tutorRestorePromptBtn, &QPushButton::clicked,
+		this, &SettingsDialog::restoreDefaultTutorPrompt);
 
 	if (EngineManager* em = CuteChessApplication::instance()->engineManager())
 	{
@@ -342,11 +375,18 @@ void SettingsDialog::readSettings()
 	ui->m_ollamaModelCombo->setCurrentText(ts.ollamaModel);
 	ui->m_geminiKeyEdit->setText(ts.geminiApiKey);
 	ui->m_geminiModelCombo->setCurrentText(ts.geminiModel);
+	ui->m_claudeKeyEdit->setText(ts.claudeApiKey);
+	ui->m_claudeModelCombo->setCurrentText(ts.claudeModel);
 
 	ui->m_tutorAutoAnalyzeCheck->setChecked(ts.autoAnalyze);
 	ui->m_tutorShowArrowsCheck->setChecked(ts.showHintArrows);
 	int skillIdx = ui->m_tutorSkillCombo->findText(ts.skillLevel);
 	ui->m_tutorSkillCombo->setCurrentIndex(skillIdx >= 0 ? skillIdx : 1);
+	m_lastTutorSkillLevel = ui->m_tutorSkillCombo->currentText();
+	ui->m_tutorPromptEdit->setPlainText(
+		ts.customSystemPrompt.trimmed().isEmpty()
+			? TutorPromptBuilder::buildSystemPrompt(m_lastTutorSkillLevel)
+			: ts.customSystemPrompt);
 	m_loadingTutorSettings = false;
 }
 
@@ -379,9 +419,10 @@ void SettingsDialog::refreshAdvisorEngines()
 
 void SettingsDialog::updateLlmProviderUi()
 {
-	const bool isGemini = (ui->m_tutorProviderCombo->currentData().toString() == QLatin1String("gemini"));
-	ui->m_ollamaContainer->setVisible(!isGemini);
-	ui->m_geminiContainer->setVisible(isGemini);
+	const QString provider = ui->m_tutorProviderCombo->currentData().toString();
+	ui->m_ollamaContainer->setVisible(provider == QLatin1String("ollama"));
+	ui->m_geminiContainer->setVisible(provider == QLatin1String("gemini"));
+	ui->m_claudeContainer->setVisible(provider == QLatin1String("claude"));
 }
 
 void SettingsDialog::saveTutorSettings()
@@ -403,11 +444,26 @@ void SettingsDialog::saveTutorSettings()
 	ts.ollamaModel = ui->m_ollamaModelCombo->currentText().trimmed();
 	ts.geminiApiKey = ui->m_geminiKeyEdit->text().trimmed();
 	ts.geminiModel = ui->m_geminiModelCombo->currentText().trimmed();
+	ts.claudeApiKey = ui->m_claudeKeyEdit->text().trimmed();
+	ts.claudeModel = ui->m_claudeModelCombo->currentText().trimmed();
 
 	ts.autoAnalyze = ui->m_tutorAutoAnalyzeCheck->isChecked();
 	ts.showHintArrows = ui->m_tutorShowArrowsCheck->isChecked();
 	ts.skillLevel = ui->m_tutorSkillCombo->currentText();
+	const QString editedPrompt = ui->m_tutorPromptEdit->toPlainText().trimmed();
+	const QString defaultPrompt = TutorPromptBuilder::buildSystemPrompt(ts.skillLevel).trimmed();
+	ts.customSystemPrompt = (editedPrompt.isEmpty() || editedPrompt == defaultPrompt)
+		? QString()
+		: editedPrompt;
 	ts.save();
+}
+
+void SettingsDialog::restoreDefaultTutorPrompt()
+{
+	const QString level = ui->m_tutorSkillCombo->currentText();
+	m_lastTutorSkillLevel = level;
+	ui->m_tutorPromptEdit->setPlainText(TutorPromptBuilder::buildSystemPrompt(level));
+	saveTutorSettings();
 }
 
 void SettingsDialog::fetchOllamaModels()
@@ -476,4 +532,38 @@ void SettingsDialog::onGeminiModelsFetched(const QStringList& models, const QStr
 
 	ui->m_geminiStatusLabel->setStyleSheet(QStringLiteral("color: #2e7d32;"));
 	ui->m_geminiStatusLabel->setText(tr("Found %1 model(s).").arg(models.size()));
+}
+
+void SettingsDialog::fetchClaudeModels()
+{
+	ui->m_fetchClaudeModelsBtn->setEnabled(false);
+	ui->m_claudeStatusLabel->setStyleSheet(QString());
+	ui->m_claudeStatusLabel->setText(tr("Fetching Claude models..."));
+	m_llmClient->fetchClaudeModels(ui->m_claudeKeyEdit->text());
+}
+
+void SettingsDialog::onClaudeModelsFetched(const QStringList& models, const QString& errorMessage)
+{
+	ui->m_fetchClaudeModelsBtn->setEnabled(true);
+	if (!errorMessage.isEmpty())
+	{
+		ui->m_claudeStatusLabel->setStyleSheet(QStringLiteral("color: #c62828;"));
+		ui->m_claudeStatusLabel->setText(tr("Failed: %1").arg(errorMessage));
+		return;
+	}
+
+	const QString current = ui->m_claudeModelCombo->currentText();
+	const bool prevLoading = m_loadingTutorSettings;
+	m_loadingTutorSettings = true;
+	ui->m_claudeModelCombo->clear();
+	ui->m_claudeModelCombo->addItems(models);
+	if (!current.isEmpty())
+		ui->m_claudeModelCombo->setCurrentText(current);
+	else if (!models.isEmpty())
+		ui->m_claudeModelCombo->setCurrentIndex(0);
+	m_loadingTutorSettings = prevLoading;
+	saveTutorSettings();
+
+	ui->m_claudeStatusLabel->setStyleSheet(QStringLiteral("color: #2e7d32;"));
+	ui->m_claudeStatusLabel->setText(tr("Found %1 model(s).").arg(models.size()));
 }

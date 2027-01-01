@@ -32,6 +32,7 @@ LlmClient::LlmClient(QObject* parent)
 	  m_activeReply(nullptr),
 	  m_modelsReply(nullptr),
 	  m_geminiModelsReply(nullptr),
+	  m_claudeModelsReply(nullptr),
 	  m_nextRequestId(1),
 	  m_activeRequestId(0),
 	  m_cancelled(false),
@@ -55,6 +56,13 @@ LlmClient::~LlmClient()
 		m_geminiModelsReply->abort();
 		m_geminiModelsReply->deleteLater();
 		m_geminiModelsReply = nullptr;
+	}
+	if (m_claudeModelsReply)
+	{
+		m_claudeModelsReply->disconnect(this);
+		m_claudeModelsReply->abort();
+		m_claudeModelsReply->deleteLater();
+		m_claudeModelsReply = nullptr;
 	}
 }
 
@@ -197,6 +205,125 @@ QByteArray LlmClient::buildGeminiRequestBody(const QList<LlmMessage>& messages,
 	root.insert(QStringLiteral("generationConfig"), genConfig);
 
 	return QJsonDocument(root).toJson(QJsonDocument::Compact);
+}
+
+QByteArray LlmClient::buildClaudeRequestBody(const QString& model,
+					     const QList<LlmMessage>& messages,
+					     double temperature,
+					     const QString& thinkingMode)
+{
+	QStringList systemParts;
+	QJsonArray msgArray;
+
+	for (const auto& msg : messages)
+	{
+		if (msg.role == QLatin1String("system"))
+		{
+			if (!msg.content.isEmpty())
+				systemParts.append(msg.content);
+			continue;
+		}
+
+		const QString role = (msg.role == QLatin1String("assistant"))
+			? QStringLiteral("assistant")
+			: QStringLiteral("user");
+		QJsonObject entry;
+		entry.insert(QStringLiteral("role"), role);
+		entry.insert(QStringLiteral("content"), msg.content);
+		msgArray.append(entry);
+	}
+
+	QJsonObject root;
+	root.insert(QStringLiteral("model"), model);
+	root.insert(QStringLiteral("stream"), true);
+	if (!systemParts.isEmpty())
+		root.insert(QStringLiteral("system"), systemParts.join(QStringLiteral("\n\n")));
+	root.insert(QStringLiteral("messages"), msgArray);
+
+	const QString mode = thinkingMode.trimmed().toLower();
+	int thinkingBudget = 0;
+	if (mode == QLatin1String("low"))
+		thinkingBudget = 1024;
+	else if (mode == QLatin1String("medium"))
+		thinkingBudget = 4096;
+	else if (mode == QLatin1String("high"))
+		thinkingBudget = 10240;
+
+	if (thinkingBudget > 0)
+	{
+		QJsonObject thinking;
+		thinking.insert(QStringLiteral("type"), QStringLiteral("enabled"));
+		thinking.insert(QStringLiteral("budget_tokens"), thinkingBudget);
+		root.insert(QStringLiteral("thinking"), thinking);
+		root.insert(QStringLiteral("max_tokens"), thinkingBudget + 1024);
+		// Anthropic requires temperature to be omitted (default 1.0) when extended thinking is enabled.
+	}
+	else
+	{
+		root.insert(QStringLiteral("max_tokens"), 1024);
+		root.insert(QStringLiteral("temperature"), qBound(0.0, temperature, 1.0));
+	}
+
+	return QJsonDocument(root).toJson(QJsonDocument::Compact);
+}
+
+QString LlmClient::parseClaudeSseData(const QByteArray& data,
+				      bool* isThinking,
+				      LlmUsageStats* usageOut)
+{
+	if (isThinking)
+		*isThinking = false;
+
+	const QByteArray trimmed = data.trimmed();
+	if (trimmed.isEmpty() || trimmed == "[DONE]")
+		return QString();
+
+	QJsonParseError err;
+	const QJsonDocument doc = QJsonDocument::fromJson(trimmed, &err);
+	if (err.error != QJsonParseError::NoError || !doc.isObject())
+		return QString();
+
+	const QJsonObject root = doc.object();
+	const QString type = root.value(QStringLiteral("type")).toString();
+
+	if (type == QLatin1String("message_start"))
+	{
+		if (usageOut)
+		{
+			const QJsonObject usage = root.value(QStringLiteral("message")).toObject()
+				.value(QStringLiteral("usage")).toObject();
+			if (usage.contains(QStringLiteral("input_tokens")))
+				usageOut->promptTokens = usage.value(QStringLiteral("input_tokens")).toInt();
+		}
+		return QString();
+	}
+
+	if (type == QLatin1String("message_delta"))
+	{
+		if (usageOut)
+		{
+			const QJsonObject usage = root.value(QStringLiteral("usage")).toObject();
+			if (usage.contains(QStringLiteral("output_tokens")))
+				usageOut->outputTokens = usage.value(QStringLiteral("output_tokens")).toInt();
+		}
+		return QString();
+	}
+
+	if (type == QLatin1String("content_block_delta"))
+	{
+		const QJsonObject delta = root.value(QStringLiteral("delta")).toObject();
+		const QString deltaType = delta.value(QStringLiteral("type")).toString();
+		if (deltaType == QLatin1String("thinking_delta"))
+		{
+			if (isThinking)
+				*isThinking = true;
+			return QString();
+		}
+		if (deltaType == QLatin1String("text_delta"))
+			return delta.value(QStringLiteral("text")).toString();
+	}
+
+	return QString();
 }
 
 QString LlmClient::parseOllamaChunkLine(const QByteArray& line,
@@ -375,6 +502,28 @@ int LlmClient::sendChat(const TutorSettings& settings, const QList<LlmMessage>& 
 		req.setRawHeader("x-goog-api-key", apiKey.toUtf8());
 		payload = buildGeminiRequestBody(messages, settings.temperature, model, settings.thinkingMode);
 	}
+	else if (settings.llmProvider == QLatin1String("claude"))
+	{
+		QString apiKey = settings.claudeApiKey.trimmed();
+		if (apiKey.isEmpty())
+			apiKey = qEnvironmentVariable("ANTHROPIC_API_KEY").trimmed();
+
+		if (apiKey.isEmpty())
+		{
+			emit errorOccurred(requestId,
+				tr("Claude API key is missing. Set it in Settings -> Tutor (HA) or export ANTHROPIC_API_KEY."));
+			return requestId;
+		}
+
+		const QString model = settings.claudeModel.trimmed().isEmpty()
+			? QStringLiteral("claude-sonnet-4-5")
+			: settings.claudeModel.trimmed();
+
+		req.setUrl(QUrl(QStringLiteral("https://api.anthropic.com/v1/messages")));
+		req.setRawHeader("x-api-key", apiKey.toUtf8());
+		req.setRawHeader("anthropic-version", "2023-06-01");
+		payload = buildClaudeRequestBody(model, messages, settings.temperature, settings.thinkingMode);
+	}
 	else
 	{
 		const QString model = settings.ollamaModel.trimmed();
@@ -397,9 +546,13 @@ int LlmClient::sendChat(const TutorSettings& settings, const QList<LlmMessage>& 
 		payload = buildOllamaRequestBody(model, messages, settings.temperature, settings.thinkingMode);
 	}
 
-	const QString modelUsed = (settings.llmProvider == QLatin1String("gemini"))
-		? (settings.geminiModel.trimmed().isEmpty() ? QStringLiteral("gemini-2.5-flash") : settings.geminiModel.trimmed())
-		: settings.ollamaModel.trimmed();
+	QString modelUsed;
+	if (settings.llmProvider == QLatin1String("gemini"))
+		modelUsed = settings.geminiModel.trimmed().isEmpty() ? QStringLiteral("gemini-2.5-flash") : settings.geminiModel.trimmed();
+	else if (settings.llmProvider == QLatin1String("claude"))
+		modelUsed = settings.claudeModel.trimmed().isEmpty() ? QStringLiteral("claude-sonnet-4-5") : settings.claudeModel.trimmed();
+	else
+		modelUsed = settings.ollamaModel.trimmed();
 	emit debugMessage(QStringLiteral("[LLM->] %1 model=%2 think=%3 http1.1")
 		.arg(settings.llmProvider, modelUsed, settings.thinkingMode));
 
@@ -554,6 +707,77 @@ void LlmClient::onGeminiModelsFinished()
 	emit geminiModelsFetched(parseGeminiModelsResponse(body), QString());
 }
 
+QStringList LlmClient::parseClaudeModelsResponse(const QByteArray& body)
+{
+	QJsonParseError err;
+	const QJsonDocument doc = QJsonDocument::fromJson(body, &err);
+	if (err.error != QJsonParseError::NoError || !doc.isObject())
+		return QStringList();
+
+	QStringList models;
+	const QJsonArray arr = doc.object().value(QStringLiteral("data")).toArray();
+	for (const auto& item : arr)
+	{
+		const QString id = item.toObject().value(QStringLiteral("id")).toString().trimmed();
+		if (!id.isEmpty() && !models.contains(id, Qt::CaseInsensitive))
+			models.append(id);
+	}
+	models.sort(Qt::CaseInsensitive);
+	return models;
+}
+
+void LlmClient::fetchClaudeModels(const QString& apiKey)
+{
+	if (m_claudeModelsReply)
+	{
+		m_claudeModelsReply->disconnect(this);
+		m_claudeModelsReply->abort();
+		m_claudeModelsReply->deleteLater();
+		m_claudeModelsReply = nullptr;
+	}
+
+	QString key = apiKey.trimmed();
+	if (key.isEmpty())
+		key = qEnvironmentVariable("ANTHROPIC_API_KEY").trimmed();
+	if (key.isEmpty())
+	{
+		emit claudeModelsFetched(QStringList(),
+			tr("Enter a Claude API key or set ANTHROPIC_API_KEY first."));
+		return;
+	}
+
+	const QUrl url(QStringLiteral("https://api.anthropic.com/v1/models?limit=100"));
+	QNetworkRequest req(url);
+	req.setRawHeader("x-api-key", key.toUtf8());
+	req.setRawHeader("anthropic-version", "2023-06-01");
+	req.setTransferTimeout(8000);
+	m_claudeModelsReply = m_nam->get(req);
+	connect(m_claudeModelsReply, &QNetworkReply::finished,
+		this, &LlmClient::onClaudeModelsFinished);
+}
+
+void LlmClient::onClaudeModelsFinished()
+{
+	QNetworkReply* reply = m_claudeModelsReply;
+	m_claudeModelsReply = nullptr;
+	if (!reply)
+		return;
+	reply->deleteLater();
+
+	const QByteArray body = reply->readAll();
+	const int statusCode = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+	if (reply->error() != QNetworkReply::NoError || statusCode >= 400)
+	{
+		const QString fallback = statusCode >= 400
+			? tr("HTTP %1: %2").arg(statusCode).arg(reply->errorString())
+			: reply->errorString();
+		emit claudeModelsFetched(QStringList(), extractErrorMessage(body, fallback));
+		return;
+	}
+
+	emit claudeModelsFetched(parseClaudeModelsResponse(body), QString());
+}
+
 void LlmClient::processStreamBuffer(bool flushAll)
 {
 	while (true)
@@ -579,6 +803,12 @@ void LlmClient::processStreamBuffer(bool flushAll)
 			const QByteArray trimmed = line.trimmed();
 			if (trimmed.startsWith("data:"))
 				delta = parseGeminiSseData(trimmed.mid(5), &isThinking, &m_lastStats);
+		}
+		else if (m_activeProvider == QLatin1String("claude"))
+		{
+			const QByteArray trimmed = line.trimmed();
+			if (trimmed.startsWith("data:"))
+				delta = parseClaudeSseData(trimmed.mid(5), &isThinking, &m_lastStats);
 		}
 		else
 		{

@@ -21,7 +21,7 @@ thought tokens with Thinking Mode **Off**), and a follow-up chat box.*
   advisor search time to stay strictly shorter than your remaining clock (always
   reserving at least 50% or 2 seconds to decide and move, and skipping analysis
   if you drop to ≤ 2 seconds).
-* **Dual LLM Backends:**
+* **Multiple LLM Backends:**
   * **Ollama (Local / LAN):** Connects to any reachable Ollama server
     (`/api/chat` with streaming and `/api/tags` **Fetch Models** discovery).
   * **Google Gemini API:** Streams commentary via `streamGenerateContent?alt=sse`
@@ -30,6 +30,9 @@ thought tokens with Thinking Mode **Off**), and a follow-up chat box.*
     API keys can be created in [Google AI Studio](https://aistudio.google.com/apikey).
     **Note:** Gemini's free tier is **much slower** due to queueing and rate
     limits — for responsive live play, use paid billing or a local/LAN Ollama server.
+  * **Anthropic Claude API:** Streams commentary via `/v1/messages` using the
+    `x-api-key` header (key field or `ANTHROPIC_API_KEY` env var), with a
+    **Fetch Models** button (`/v1/models`) and Extended Thinking mapping.
 * **Thinking Mode & Latency Controls:** Switch between **Off** (fastest for live
   play), **Low**, **Medium**, **High**, and **Default** right inside the
   **Tutor (HA)** dock or **Settings**. Displays a live elapsed *Thinking...*
@@ -56,10 +59,11 @@ thought tokens with Thinking Mode **Off**), and a follow-up chat box.*
 3. Go to **Tools → Settings → Tutor (HA)**:
    * Choose your advisor engine, `MultiPV` (3), depth (`0` = no limit if you want
      the full time budget), and time limit per move (e.g. `10000 ms`).
-   * Choose **Ollama (Local / LAN)** (set URL and click **Fetch Models**) or
+   * Choose **Ollama (Local / LAN)** (set URL and click **Fetch Models**),
      **Google Gemini API** (enter API key or export `GEMINI_API_KEY`, then click
-     **Fetch Models**). Keep in mind that Gemini's free tier is much slower than
-     paid billing or a local/LAN Ollama server.
+     **Fetch Models**), or **Anthropic Claude API** (enter API key or export
+     `ANTHROPIC_API_KEY`, then click **Fetch Models**). Keep in mind that
+     Gemini's free tier is much slower than paid billing or a local/LAN Ollama server.
 4. Open **Game → New...**, select **Human Augmented (HA)** for your side and
    **CPU** for your opponent (unlock the time-control padlock if using split
    clocks such as 5 min vs. 10 sec), and click **OK**.

@@ -129,8 +129,12 @@ QString TutorPromptBuilder::formatPgnMoves(const QVector<PgnGame::MoveData>& his
 	return out;
 }
 
-QString TutorPromptBuilder::buildSystemPrompt(const QString& skillLevel)
+QString TutorPromptBuilder::buildSystemPrompt(const QString& skillLevel,
+					      const QString& customPrompt)
 {
+	if (!customPrompt.trimmed().isEmpty())
+		return customPrompt.trimmed();
+
 	QString audience = QStringLiteral("an intermediate club player (roughly 1200-1600 Elo)");
 	if (skillLevel.compare(QLatin1String("Beginner"), Qt::CaseInsensitive) == 0)
 		audience = QStringLiteral("a beginner learning core opening principles, tactics, and piece safety");
@@ -141,10 +145,15 @@ QString TutorPromptBuilder::buildSystemPrompt(const QString& skillLevel)
 		"You are an encouraging, concise chess coach helping a human player in real time "
 		"during a Human Augmented (HA) game.\n"
 		"Tailor your explanations for %1.\n"
+		"Respond in English (keeping chess moves in standard algebraic notation such as Nf3, exd5).\n"
 		"The candidate moves and 4-ply lines come from a chess engine (White POV: + favors White, "
 		"- favors Black, +M/-M indicates forced mate). Follow the engine's ranking and evaluations, "
-		"focus on practical plans, threats, opening ideas, and classic motifs, and keep formatting "
-		"clean in Markdown for a narrow side panel."
+		"and keep formatting clean in Markdown for a narrow side panel.\n\n"
+		"For each position, keep your response crisp and scannable for live play (~120-180 words total):\n"
+		"1. One sentence summarizing the position/opening and key threat or plan.\n"
+		"2. For each candidate (#1, #2, #3), write 1-2 concise sentences covering its idea, "
+		"trade-off vs. the others, and any notable opening theory or classic motif.\n"
+		"3. End with one short tip on what to watch before deciding."
 	).arg(audience);
 }
 
@@ -184,11 +193,7 @@ QString TutorPromptBuilder::buildInitialUserPrompt(const QString& fen,
 
 	prompt += QStringLiteral(
 		"\n### Request\n"
-		"Keep your response crisp and scannable for live play (~120-180 words total):\n"
-		"1. One sentence summarizing the position/opening and key threat or plan.\n"
-		"2. For each candidate (**#1**, **#2**, **#3**), write 1-2 concise sentences covering its idea, "
-		"trade-off vs. the others, and any notable opening theory or classic motif.\n"
-		"3. End with one short tip on what to watch before deciding."
+		"Please analyze this position and explain the candidate moves above."
 	);
 
 	return prompt;
